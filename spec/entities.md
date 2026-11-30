@@ -191,17 +191,13 @@ A repeating task is two kinds of task entity:
   every new instance starts with (title, notes, tags, place, daypart,
   duration, reminder) and a checklist of its own.
 - **An instance**: a plain task with `repeat: null` and `templateId` set to
-  the template. At most one instance of a template is open at a time.
+  the template. Normally one instance of a template is open at a time; two
+  can be open after concurrent changes or in data from before 1.0.0-beta.4
+  (see 9.2).
 
-The next instance is not made by the server. The client that completes or
-deletes the open instance creates the next one in the same batch of changes.
-
-Reopening a completed instance changes only that instance; the next one its
-completion made stays, so for a while two instances are open. While another
-instance of the template is open (and not deleted), completing or deleting
-an instance creates nothing: checking a task off, undoing that and checking
-it off again leaves one next instance, not two. The series goes on from the
-instance that is completed or deleted last.
+The next instance is not made by the server. The client that completes,
+cancels or deletes the open instance creates the next one in the same batch
+of changes; 9.1 to 9.3 say exactly what it writes.
 
 The rule:
 
@@ -219,7 +215,120 @@ Weeks run from Monday: "every 2 weeks" counts weeks from the Monday of the
 week of `start`.
 
 The dates are pinned by `conformance/repeat.json`; creating, completing,
-skipping, changing and stopping by `conformance/actions.json`.
+canceling, reopening, skipping, changing and stopping by
+`conformance/actions.json`.
+
+### 9.1 Making the next instance
+
+Completing (`status: completed`), canceling (`status: canceled`) or deleting
+(`deleted: true`) an **open** instance creates the next instance, unless the
+rule has ended, the template is gone, or another instance of the template is
+open (and not deleted). Completing or canceling writes `completedAt`; let
+`T` be that instant. Then:
+
+- the next instance has `createdAt` = `T`, **the very same string** as the
+  `completedAt` written to the instance that was completed or canceled;
+- every checklist item created with it has `createdAt` = `T` too;
+- the next instance is created by one change that holds all its fields, and
+  so is each of its checklist items (every new entity is; see "actions" in
+  `conformance/README.md`). In the replica all entries of its `fieldTs` are
+  therefore one and the same timestamp until something changes a field.
+
+For a deletion `T` is the instant of the deletion; nothing else records it.
+
+The date of the next instance: on basis `schedule` the first occurrence
+after the instance's own date, not before today; on basis `completion` one
+interval after today. Deleting counts as today for `completion` as well.
+
+While another instance of the template is open, completing, canceling or
+deleting an instance creates nothing. The series goes on from the instance
+that is completed, canceled or deleted last.
+
+### 9.2 Reopening takes the next instance back
+
+Reopening a completed or canceled instance `R` (`status: open`,
+`completedAt: null`) also deletes (`deleted: true`, in the same batch) **the
+next instance its completion made**, when that instance is **untouched**.
+Otherwise it changes only `R`.
+
+**The next instance its completion made** is the task `N` in the replica
+with
+
+- `N.templateId` = `R.templateId` (not null), `N.repeat` = null, `N.id` ≠
+  `R.id`, and
+- `N.createdAt` = `R.completedAt` as `R` stood before the reopening, compared
+  as strings.
+
+There is at most one. When there is none (the completion made none; it was
+made by a client older than 1.0.0-beta.4 a millisecond later; `R` is not an
+instance) nothing is taken back.
+
+**Untouched** means all of:
+
+1. `N.status` is `open` and `N.deleted` is false;
+2. all entries of the `fieldTs` of `N`'s record are the same timestamp (no
+   field was written since the change that created it; a field written again
+   with the value it had counts as written);
+3. for every checklist item whose `taskId` is `N.id`, deleted or not: its
+   `createdAt` equals `N.createdAt` (it was created with `N`), and all
+   entries of its own `fieldTs` are the same timestamp.
+
+A record without `fieldTs` entries is not untouched. Nothing else is looked
+at: not the template, not the content.
+
+So any change to `N` keeps it: a new title or notes, a tick in its checklist,
+an item added, removed, renamed or moved, another date, daypart, deadline,
+tag or place, a new order because a neighbour was dragged, an assignee,
+completing, canceling or deleting it. The reopened instance then stands
+beside it, and 9.1 keeps a second next instance from appearing.
+
+What follows from this:
+
+- **Both bases.** The rule is the same for `schedule` and `completion`. On
+  `completion` the next instance that a later completion makes counts from
+  that later day.
+- **Check off, undo, check off again** leaves one open next instance: the
+  first is taken back (it stays in the replica, deleted), the second is new.
+- **From the Logbook, long after.** If `N` was completed, canceled or
+  deleted since, it is not untouched: only `R` reopens, and the instance
+  that `N`'s completion made stays (it is not `R`'s). If `N` is still open
+  and untouched, however long ago, it is taken back.
+- **A deleted instance.** Deleting records no instant, and no client
+  restores a deleted task. A client that adds a restore must not take
+  anything back: the next instance stays, and 9.1 holds.
+- **Only a reopening does this.** Other changes to `R` (also a change of
+  `completedAt` on a completed task) take nothing back.
+
+Concurrent devices, with last-writer-wins per field:
+
+| What happens at the same time                                                 | Result after sync, on every device                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two devices reopen `R`.                                                       | Both write the same: `R` open, `N` deleted.                                                                                                                                                                             |
+| One reopens `R` (and deletes `N`), another changes `N`.                       | `R` open, `N` deleted; the change is on the deleted `N`. The fields an open instance shares with its template (title, notes, tags, place, daypart, duration, reminder, checklist) were written to the template as well. |
+| The change to `N` arrived before the reopening.                               | `N` is not untouched and stays: two open instances.                                                                                                                                                                     |
+| One reopens `R` (and deletes `N`), another completes, cancels or deletes `N`. | `R` open, `N` deleted, and the instance that the other device made after `N` is open: two open instances. 9.1 keeps more from appearing; the user removes one.                                                          |
+| One reopens `R` (and deletes `N`), another deletes `R`.                       | No open instance: the series has stopped, the template is still there. Rare, and not repaired by a client; the user reopens or re-creates the task.                                                                     |
+
+A client never repairs these afterwards: it does not delete, restore or
+create instances when changes arrive, only when the user acts. (Repairs made
+by several devices at once would multiply.)
+
+### 9.3 Several tasks in one go
+
+When one action of the user completes, cancels, reopens or deletes several
+tasks (a selection), the client handles them **one after another, in the
+order they are given** (the order of the list on screen), each against the
+replica as the ones before it left it, and sends all changes as one batch:
+
+- a task listed twice is taken once, at its first place;
+- a task that an earlier step of the same action deleted is left out;
+- an instance completed, canceled or deleted by an earlier step no longer
+  counts as open, so when the selection holds every open instance of a
+  template, the last of them creates the next instance (9.1): the series
+  goes on;
+- an instance created by an earlier step counts as open;
+- a record written by an earlier step is not untouched (9.2);
+- every step uses the same instant for `completedAt` and `createdAt`.
 
 ## 10. Which list a task is in
 
@@ -252,18 +361,23 @@ the list. Clicking its checkbox again within that time reopens it, in place:
 `status` back to `open`, `completedAt` to `null`, nothing else changes, so
 it keeps its list, project, heading and orders. Each click starts that
 task's 4000 ms anew, and every task has its own time: a second task checked
-off meanwhile gets its own 4000 ms. For an instance of a repeating task see
-§9: the next instance stays, and checking the instance off again makes no
-second one (pinned by `conformance/actions.json`).
+off meanwhile gets its own 4000 ms. For an instance of a repeating task the
+reopening also takes back the next instance that the completion made, when
+nothing changed it (§9.2, pinned by `conformance/actions.json`).
 
 **Reopening from the Logbook.** A completed or canceled task in the Logbook
 is reopened by clicking its checkbox: the same change (`status: open`,
-`completedAt: null`). It returns to where it was, because `when`, the
-container and the orders were never changed. It lingers in the Logbook for
+`completedAt: null`; for an instance of a repeating task with §9.2). It
+returns to where it was, because `when`, the container and the orders were
+never changed. It lingers in the Logbook for
 the same 4000 ms, shown as open, on the day and in the place where it stood;
 clicking again within that time completes it again. A task of a project that
 is itself completed or canceled stays out of the lists until the project is
 reopened (§10).
+
+**A selection.** Completing, canceling, reopening or deleting several
+selected tasks at once follows §9.3: one after another, in the order of the
+list.
 
 **Counts in the sidebar.** Next to the name of a list the sidebar (or menu,
 or drawer) shows a count, hidden when it is zero:

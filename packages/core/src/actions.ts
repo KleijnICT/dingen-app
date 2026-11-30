@@ -46,6 +46,19 @@ export interface Snapshot {
   tags: Tag[]
   templateById: Map<string, Task>
   checklistByTask: Map<string, ChecklistItem[]>
+  /**
+   * What the replica knows beyond the live entities, for telling whether a task was changed
+   * since it was created. Without it nothing counts as untouched, so nothing is taken back.
+   */
+  history?: History
+}
+
+/** The replica's field timestamps and the checklist items that were deleted too. */
+export interface History {
+  /** `fieldTs` of a record: per field the timestamp of the change that last set it. */
+  fieldTs(entityType: EntityType, id: string): Record<string, string> | undefined
+  /** Every checklist item of a task, the deleted ones too. */
+  checklist(taskId: string): ChecklistItem[]
 }
 
 export function buildSnapshot(
@@ -57,6 +70,7 @@ export function buildSnapshot(
     headings: Heading[]
     tags: Tag[]
     checklist: ChecklistItem[]
+    history?: History | undefined
   },
 ): Snapshot {
   const checklistByTask = new Map<string, ChecklistItem[]>()
@@ -73,6 +87,7 @@ export function buildSnapshot(
     tags: e.tags,
     templateById: new Map(e.tasks.filter((t) => t.repeat !== null).map((t) => [t.id, t])),
     checklistByTask,
+    ...(e.history ? { history: e.history } : {}),
   }
 }
 
@@ -135,27 +150,180 @@ function clearedSchedule(task: Task, fields: Record<string, unknown>): Record<st
  */
 export const CHECKED_LINGER_MS = 4000
 
-export function toggleTask(w: Writer, ws: Snapshot, task: Task): void {
-  const completing = task.status === 'open'
-  w.mutate('task', task.id, {
-    status: completing ? 'completed' : 'open',
-    completedAt: completing ? new Date().toISOString() : null,
-  })
-  if (completing) spawnNext(w, ws, task, ws.today)
+/**
+ * Completes an open task, or reopens a completed or canceled one. Completing an instance of a
+ * repeating task creates the next one, with the instant of the completion as its `createdAt`.
+ * Reopening an instance takes that next one back when nothing changed it since (see
+ * `nextMadeBy` and `isUntouched`).
+ */
+export function toggleTask(
+  w: Writer,
+  ws: Snapshot,
+  task: Task,
+  now: string = new Date().toISOString(),
+): void {
+  if (task.status === 'open') {
+    w.mutate('task', task.id, { status: 'completed', completedAt: now })
+    spawnNext(w, ws, task, ws.today, now)
+    return
+  }
+  w.mutate('task', task.id, { status: 'open', completedAt: null })
+  const next = nextMadeBy(ws, task)
+  if (next && isUntouched(ws, next)) w.mutate('task', next.id, { deleted: true })
+}
+
+/**
+ * Cancels an open task: it goes to the Logbook as canceled. Like a completion, canceling an
+ * instance of a repeating task creates the next one.
+ */
+export function cancelTask(
+  w: Writer,
+  ws: Snapshot,
+  task: Task,
+  now: string = new Date().toISOString(),
+): void {
+  if (task.status !== 'open') return
+  w.mutate('task', task.id, { status: 'canceled', completedAt: now })
+  spawnNext(w, ws, task, ws.today, now)
 }
 
 /** Deleting an open instance skips that occurrence: the next one appears at once. */
-export function deleteTask(w: Writer, ws: Snapshot, task: Task): void {
+export function deleteTask(
+  w: Writer,
+  ws: Snapshot,
+  task: Task,
+  now: string = new Date().toISOString(),
+): void {
   w.mutate('task', task.id, { deleted: true })
-  if (task.status === 'open') spawnNext(w, ws, task, null)
+  if (task.status === 'open') spawnNext(w, ws, task, null, now)
+}
+
+/**
+ * `toggleTask` for several tasks in one go (a selection): one after another in the order
+ * given, each against the account as the ones before it left it. So when the selection holds
+ * every open instance of a repeating task, the last one creates the next instance.
+ */
+export function toggleTasks(w: Writer, ws: Snapshot, tasks: readonly Task[]): void {
+  inSequence(w, ws, tasks, toggleTask)
+}
+
+/** `cancelTask` for several tasks in one go; see `toggleTasks`. */
+export function cancelTasks(w: Writer, ws: Snapshot, tasks: readonly Task[]): void {
+  inSequence(w, ws, tasks, cancelTask)
+}
+
+/** `deleteTask` for several tasks in one go; see `toggleTasks`. */
+export function deleteTasks(w: Writer, ws: Snapshot, tasks: readonly Task[]): void {
+  inSequence(w, ws, tasks, deleteTask)
+}
+
+/**
+ * Runs `action` on each task in turn. Every write also lands in a working copy of the
+ * snapshot, which the next task is read from; a task that an earlier step deleted is left out,
+ * and a task listed twice is taken once. All steps share one `now`.
+ */
+function inSequence(
+  w: Writer,
+  ws: Snapshot,
+  tasks: readonly Task[],
+  action: (w: Writer, ws: Snapshot, task: Task, now: string) => void,
+): void {
+  const now = new Date().toISOString()
+  const taskById = new Map(ws.tasks.map((t) => [t.id, t]))
+  for (const t of tasks) if (!taskById.has(t.id)) taskById.set(t.id, t)
+  const checklistByTask = new Map(ws.checklistByTask)
+  // Whatever this operation wrote has changed since it was created, or was created just now.
+  const written = new Set<string>()
+  const history: History | undefined = ws.history && {
+    fieldTs: (type, id) => (written.has(id) ? undefined : ws.history?.fieldTs(type, id)),
+    checklist: (taskId) => ws.history?.checklist(taskId) ?? [],
+  }
+  const writer: Writer = {
+    create(type, entity) {
+      w.create(type, entity)
+      written.add(entity.id)
+      if (type === 'task') taskById.set(entity.id, entity as Task)
+      if (type === 'checklistItem') {
+        const item = entity as ChecklistItem
+        checklistByTask.set(item.taskId, [...(checklistByTask.get(item.taskId) ?? []), item])
+      }
+    },
+    mutate(type, id, fields) {
+      w.mutate(type, id, fields)
+      written.add(id)
+      const current = type === 'task' ? taskById.get(id) : undefined
+      if (current) taskById.set(id, { ...current, ...fields } as Task)
+    },
+  }
+  for (const id of new Set(tasks.map((t) => t.id))) {
+    const task = taskById.get(id)
+    if (!task || task.deleted) continue
+    const live = [...taskById.values()].filter((t) => !t.deleted)
+    const current: Snapshot = {
+      ...ws,
+      tasks: live,
+      templateById: new Map(live.filter((t) => t.repeat !== null).map((t) => [t.id, t])),
+      checklistByTask,
+      ...(history ? { history } : {}),
+    }
+    action(writer, current, task, now)
+  }
+}
+
+/**
+ * The next instance that the completion (or cancellation) of `task` made: the instance of the
+ * same template whose `createdAt` is exactly the `completedAt` of `task`. None for a plain
+ * task, for an open one, and when that instance is gone.
+ */
+export function nextMadeBy(ws: Snapshot, task: Task): Task | undefined {
+  if (task.templateId === null || task.completedAt === null) return undefined
+  return ws.tasks.find(
+    (t) =>
+      t.id !== task.id &&
+      t.templateId === task.templateId &&
+      t.repeat === null &&
+      t.createdAt === task.completedAt,
+  )
+}
+
+/**
+ * Is this task still as it was created: open, not deleted, no field changed and its checklist
+ * as it came? Read from the replica's field timestamps: a task is created by one change, so
+ * all its fields carry one timestamp until something changes one. Every checklist item of it
+ * (deleted or not) must have been created with it (the same `createdAt`) and be unchanged too.
+ */
+export function isUntouched(ws: Snapshot, task: Task): boolean {
+  const history = ws.history
+  if (!history || task.status !== 'open' || task.deleted) return false
+  if (!sameStamp(history.fieldTs('task', task.id))) return false
+  return history
+    .checklist(task.id)
+    .every(
+      (item) =>
+        item.createdAt === task.createdAt && sameStamp(history.fieldTs('checklistItem', item.id)),
+    )
+}
+
+/** Do all fields carry one and the same timestamp? Not when there is none. */
+function sameStamp(fieldTs: Record<string, string> | undefined): boolean {
+  if (!fieldTs) return false
+  const stamps = new Set(Object.values(fieldTs))
+  return stamps.size === 1
 }
 
 /**
  * Creates the next instance after `task`. On a schedule the next date follows
  * the instance's own date; after completion it follows `completedOn`. Nothing
- * is created while another instance of the template is open.
+ * is created while another instance of the template is open. The instance and
+ * its checklist items get `now` as `createdAt`: the instant of the completion.
  */
-function spawnNext(w: Writer, ws: Snapshot, task: Task, completedOn: string | null): void {
+function spawnNext(
+  w: Writer,
+  ws: Snapshot,
+  task: Task,
+  completedOn: string | null,
+  now: string,
+): void {
   const template = task.templateId ? ws.templateById.get(task.templateId) : undefined
   const rule = template?.repeat
   if (!template || !rule) return
@@ -165,9 +333,9 @@ function spawnNext(w: Writer, ws: Snapshot, task: Task, completedOn: string | nu
   const after = rule.basis === 'completion' ? (completedOn ?? ws.today) : instanceDate
   const next = nextOccurrence(rule, after, ws.today)
   if (!next) return
-  const instance = instanceOf(template, next, orderAfterSiblings(ws, template, task.id))
+  const instance = instanceOf(template, next, orderAfterSiblings(ws, template, task.id), now)
   w.create('task', instance)
-  const items = instanceChecklist(ws.checklistByTask.get(template.id) ?? [], instance.id)
+  const items = instanceChecklist(ws.checklistByTask.get(template.id) ?? [], instance.id, now)
   for (const item of items) w.create('checklistItem', item)
 }
 

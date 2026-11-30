@@ -4,6 +4,7 @@ import {
   type Area,
   addDays,
   type ChecklistItem,
+  cancelTask,
   commitTask,
   convertTaskToProject,
   type Daypart,
@@ -499,10 +500,15 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     ({ id }) =>
       run((ws) => {
         const task = findTask(ws, id)
-        client.mutate('task', task.id, {
-          status: 'canceled',
-          completedAt: new Date().toISOString(),
-        })
+        if (task.status === 'open') {
+          // Like a completion: an instance of a repeating task gets its next one.
+          cancelTask(client, ws, task)
+        } else {
+          client.mutate('task', task.id, {
+            status: 'canceled',
+            completedAt: new Date().toISOString(),
+          })
+        }
         return { canceled: task.id }
       }),
   )
