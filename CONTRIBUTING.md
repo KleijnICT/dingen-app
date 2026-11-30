@@ -1,6 +1,6 @@
 # Contributing
 
-Dingen is in beta (1.0.0-beta.2). The most useful contribution right now is a
+Dingen is in beta (1.0.0-beta.3). The most useful contribution right now is a
 clear issue: what you did, what you expected, what happened, and the version
 (the image tag you run, or `version` from `/api/health`).
 

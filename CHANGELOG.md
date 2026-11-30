@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0-beta.3
+
+Undo for checking off, and a count beside Review. A pre-release; `:latest`
+points to it. No database migration. The sync protocol is unchanged (4), so
+apps from 1.0.0-beta.1 keep syncing. Reload the web app to get the new
+version.
+
+- A task you check off stays in its list for 4 seconds (it was 1.2), in
+  Inbox, Today, Upcoming, Anytime, Someday, projects and areas. Click its
+  checkbox again within that time and it is open again, in the same place.
+  Every task gets its own 4 seconds.
+- In the Logbook (filter Completed) a completed or canceled task reopens
+  with its checkbox and goes back to its list or project. It now stays where
+  it stood for those 4 seconds instead of jumping to the bottom of the list.
+- Repeating tasks: checking off an instance, undoing that and checking it
+  off again no longer makes a second next instance. While another instance
+  of the same repeating task is open, completing or deleting one creates
+  nothing. This also holds for the MCP tools.
+- Review in the sidebar shows how many areas and projects are due for
+  review, like the counts of Inbox and Today; nothing when none is due.
+- Specification: `spec/entities.md` §9 and the new §11 describe this for
+  every client (the linger time, reopening, the sidebar counts). The
+  conformance set is version 3, with four new cases in `actions.json`.
+
 ## 1.0.0-beta.2
 
 Faster capture, Today per area and calendars that belong to an area. A

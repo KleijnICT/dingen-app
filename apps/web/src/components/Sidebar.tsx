@@ -13,6 +13,7 @@ import type { DragData, DropData } from '../dnd.js'
 import { useT } from '../i18n/index.js'
 import { countFor, LISTS, type ListId } from '../lists.js'
 import { toggleAreaCollapsed, useCollapsedAreas } from '../prefs.js'
+import { reviewCount } from '../reviewList.js'
 import { appHref, areaPath, navigate, parseRoute, projectPath } from '../router.js'
 import { railAreaActive, railEntries } from '../sidebarFold.js'
 import { useEngine, useWorkspace } from '../store/context.js'
@@ -135,6 +136,8 @@ function FullSidebar({ path, status, onToggleRail, onOpenSettings }: Omit<Props,
     navigate(areaPath(area.id))
   }
 
+  const due = reviewCount(ws)
+
   const projectItem = (p: Project) => (
     <NavLink
       href={projectPath(p.id)}
@@ -190,6 +193,7 @@ function FullSidebar({ path, status, onToggleRail, onOpenSettings }: Omit<Props,
                 <NavLink href="/review" className="review" active={path.startsWith('/review')}>
                   <ListRestart size={18} className="nav-icon" aria-hidden="true" />
                   <span className="nav-title">{t('review.nav')}</span>
+                  {due > 0 && <span className="nav-count">{due}</span>}
                 </NavLink>
               </li>,
               item,

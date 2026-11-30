@@ -5,6 +5,7 @@ import {
   duplicateOf,
   duplicateTask,
   moveFields,
+  toggleTask,
   type Writer,
 } from './actions.js'
 import { type Entity, type EntityType, Project, Task } from './entities.js'
@@ -258,5 +259,139 @@ describe('move fields and the Inbox', () => {
     })
     const inInbox = newTask({ title: 't' })
     expect(moveFields(ws, inInbox, { kind: 'when', when: { kind: 'inbox' } })).toEqual({})
+  })
+})
+
+describe('check off, undo, check off again', () => {
+  /** A small world: the writes of an action are applied, so the next action sees them. */
+  function world(initial: Task[]) {
+    let tasks = initial
+    const writer: Writer = {
+      create(type, entity) {
+        if (type === 'task') tasks = [...tasks, entity as Task]
+      },
+      mutate(type, id, fields) {
+        if (type === 'task') tasks = tasks.map((t) => (t.id === id ? { ...t, ...fields } : t))
+      },
+    }
+    return {
+      toggle(id: string, on = today) {
+        const ws = buildSnapshot(on, {
+          tasks,
+          projects: [],
+          areas: [],
+          headings: [],
+          tags: [],
+          checklist: [],
+        })
+        const task = tasks.find((t) => t.id === id)
+        if (!task) throw new Error('no such task')
+        toggleTask(writer, ws, task)
+      },
+      get tasks() {
+        return tasks
+      },
+      get: (id: string) => tasks.find((t) => t.id === id),
+    }
+  }
+
+  it('a plain task reopens as it was: same list, same place', () => {
+    const task = newTask({
+      title: 'Call the plumber',
+      when: { kind: 'date', date: today },
+      projectId: 'p1',
+      headingId: 'h1',
+      order: 'a5',
+      todayOrder: 'a2',
+    })
+    const w = world([task])
+    w.toggle(task.id)
+    expect(w.get(task.id)?.status).toBe('completed')
+    expect(views.logbook(w.tasks).map((t) => t.id)).toEqual([task.id])
+    w.toggle(task.id)
+    expect(w.get(task.id)).toEqual(task)
+    expect(views.logbook(w.tasks)).toEqual([])
+    expect(views.today(w.tasks, today).map((t) => t.id)).toEqual([task.id])
+  })
+
+  it('a canceled task reopens from the Logbook', () => {
+    const task = newTask({
+      title: 'Skip',
+      when: { kind: 'anytime' },
+      areaId: 'a1',
+      status: 'canceled',
+      completedAt: '2026-11-10T10:00:00.000Z',
+    })
+    const w = world([task])
+    w.toggle(task.id)
+    expect(w.get(task.id)).toMatchObject({ status: 'open', completedAt: null, areaId: 'a1' })
+    expect(views.anytime(w.tasks, today).map((t) => t.id)).toEqual([task.id])
+  })
+
+  const repeating = (basis: 'schedule' | 'completion') => {
+    const template = newTask({
+      title: 'Water the plants',
+      when: { kind: 'anytime' },
+      repeat: {
+        unit: 'day',
+        every: 1,
+        basis,
+        weekdays: [],
+        start: '2026-11-01',
+        until: null,
+        deadlineDays: null,
+      },
+    })
+    const instance = newTask({
+      title: 'Water the plants',
+      when: { kind: 'date', date: today },
+      templateId: template.id,
+    })
+    return { template, instance }
+  }
+  const instancesOf = (tasks: Task[], templateId: string) =>
+    tasks.filter((t) => t.templateId === templateId)
+
+  for (const basis of ['schedule', 'completion'] as const) {
+    it(`an instance (${basis}): undo and redo leave one next instance, not two`, () => {
+      const { template, instance } = repeating(basis)
+      const w = world([template, instance])
+
+      w.toggle(instance.id)
+      expect(instancesOf(w.tasks, template.id)).toHaveLength(2)
+      const next = instancesOf(w.tasks, template.id).find((t) => t.id !== instance.id)
+      expect(next?.when).toEqual({ kind: 'date', date: '2026-11-14' })
+
+      // Undo: the instance is open again as it was; the next one stays.
+      w.toggle(instance.id)
+      expect(w.get(instance.id)).toEqual(instance)
+      expect(instancesOf(w.tasks, template.id)).toHaveLength(2)
+
+      // Check it off again: no second next instance.
+      w.toggle(instance.id)
+      expect(w.get(instance.id)?.status).toBe('completed')
+      expect(instancesOf(w.tasks, template.id)).toHaveLength(2)
+
+      // The series goes on from the next instance.
+      if (!next) throw new Error('no next instance')
+      w.toggle(next.id, '2026-11-14')
+      const open = instancesOf(w.tasks, template.id).filter((t) => t.status === 'open')
+      expect(open.map((t) => t.when)).toEqual([{ kind: 'date', date: '2026-11-15' }])
+    })
+  }
+
+  it('an instance reopened from the Logbook: completing the next one makes no third', () => {
+    const { template, instance } = repeating('schedule')
+    const w = world([template, instance])
+    w.toggle(instance.id)
+    w.toggle(instance.id)
+    const next = instancesOf(w.tasks, template.id).find((t) => t.id !== instance.id)
+    if (!next) throw new Error('no next instance')
+    w.toggle(next.id)
+    expect(instancesOf(w.tasks, template.id)).toHaveLength(2)
+    // Once the reopened one is done too, the series goes on.
+    w.toggle(instance.id)
+    const open = instancesOf(w.tasks, template.id).filter((t) => t.status === 'open')
+    expect(open).toHaveLength(1)
   })
 })

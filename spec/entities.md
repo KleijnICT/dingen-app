@@ -19,6 +19,7 @@ How entities are created, changed and synced is in [protocol.md](protocol.md).
 8. [tag](#8-tag)
 9. [Repeating tasks](#9-repeating-tasks)
 10. [Which list a task is in](#10-which-list-a-task-is-in)
+11. [Checking off, undoing and counts](#11-checking-off-undoing-and-counts)
 
 ## 1. Rules for every entity
 
@@ -195,6 +196,13 @@ A repeating task is two kinds of task entity:
 The next instance is not made by the server. The client that completes or
 deletes the open instance creates the next one in the same batch of changes.
 
+Reopening a completed instance changes only that instance; the next one its
+completion made stays, so for a while two instances are open. While another
+instance of the template is open (and not deleted), completing or deleting
+an instance creates nothing: checking a task off, undoing that and checking
+it off again leaves one next instance, not two. The series goes on from the
+instance that is completed or deleted last.
+
 The rule:
 
 | Field          | Type                             | Meaning                                                                                                                |
@@ -230,3 +238,41 @@ rules and orders are in `conformance/README.md` under "views" and pinned by
 
 Templates and deleted tasks are in no list. Tasks of a project that is
 completed, canceled or deleted are only in the Logbook.
+
+## 11. Checking off, undoing and counts
+
+This is behaviour in the user interface, the same in every client. It is not
+in the conformance set, except where a line says so.
+
+**A checked-off task lingers.** In every list that shows open tasks (Inbox,
+Today, Upcoming, Anytime, Someday, a project, an area) a task whose checkbox
+is clicked is completed at once (the change is written and synced right
+away) but stays where it is, shown as done, for **4000 ms**. Then it leaves
+the list. Clicking its checkbox again within that time reopens it, in place:
+`status` back to `open`, `completedAt` to `null`, nothing else changes, so
+it keeps its list, project, heading and orders. Each click starts that
+task's 4000 ms anew, and every task has its own time: a second task checked
+off meanwhile gets its own 4000 ms. For an instance of a repeating task see
+§9: the next instance stays, and checking the instance off again makes no
+second one (pinned by `conformance/actions.json`).
+
+**Reopening from the Logbook.** A completed or canceled task in the Logbook
+is reopened by clicking its checkbox: the same change (`status: open`,
+`completedAt: null`). It returns to where it was, because `when`, the
+container and the orders were never changed. It lingers in the Logbook for
+the same 4000 ms, shown as open, on the day and in the place where it stood;
+clicking again within that time completes it again. A task of a project that
+is itself completed or canceled stays out of the lists until the project is
+reopened (§10).
+
+**Counts in the sidebar.** Next to the name of a list the sidebar (or menu,
+or drawer) shows a count, hidden when it is zero:
+
+| Item   | Count                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------- |
+| Inbox  | The tasks in the Inbox.                                                                                     |
+| Today  | The tasks in Today.                                                                                         |
+| Review | The areas and projects due for review: the length of the review queue (`conformance/review.json`, `queue`). |
+
+The other lists show no count. Where a client folds the sidebar to icons
+only, it shows no counts there.

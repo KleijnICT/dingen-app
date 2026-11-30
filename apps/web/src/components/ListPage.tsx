@@ -71,11 +71,19 @@ export function ListPage({
     list.id === 'today' ? newInToday(visible, (x) => whenSetOn(engine, x), ws.today, seen) : []
   const freshIds = new Set(fresh.map((x) => x.id))
   const inbox = list.id === 'inbox'
-  const { shown: all, toggle } = useLinger(
+  const {
+    shown: all,
+    toggle,
+    place,
+  } = useLinger(
     visible,
     ws,
     engine,
-    list.id === 'today' ? views.byTodayOrder : views.byOrder,
+    list.id === 'today'
+      ? views.byTodayOrder
+      : list.id === 'logbook'
+        ? views.byCompletedDesc
+        : views.byOrder,
   )
   // Today can be narrowed to one area (kept per device); an area that is gone filters nothing.
   const storedArea = useTodayArea()
@@ -178,11 +186,21 @@ export function ListPage({
       ))
       break
     case 'logbook':
-      body = groupByDate(shown, projects, completedDate, true).map((g) => (
+      // A task that was just reopened lingers where it stood, on the day it was completed.
+      body = groupByDate(
+        shown,
+        projects,
+        (item) => completedDate('templateId' in item ? place(item) : item),
+        true,
+      ).map((g) => (
         <div key={g.date} className="group">
           <h2 className="group-title">{describeDate(g.date, ws.today)}</h2>
           {g.projects.length > 0 && <ul className="tasks">{g.projects.map(projectRow)}</ul>}
-          {group(`done:${g.date}`, null, [...g.tasks].sort(views.byCompletedDesc))}
+          {group(
+            `done:${g.date}`,
+            null,
+            [...g.tasks].sort((a, b) => views.byCompletedDesc(place(a), place(b))),
+          )}
         </div>
       ))
       break
