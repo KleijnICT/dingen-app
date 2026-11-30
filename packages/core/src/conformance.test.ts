@@ -55,7 +55,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 2
+const CONFORMANCE_VERSION = 3
 
 const DIR = '../../../spec/conformance'
 
@@ -1443,6 +1443,41 @@ suite(
       },
       { kind: 'toggleTask', taskId: T(2) },
     )
+    // A completed instance was reopened after its completion made the next one: two are open.
+    const reopened: World = {
+      ...daily(),
+      tasks: [
+        ...daily().tasks,
+        task(3, {
+          title: 'Water the plants',
+          when: on('2026-03-11'),
+          areaId: A1,
+          templateId: T(1),
+          order: 'a2',
+        }),
+      ],
+    }
+    run('complete a reopened instance while the next one is open: no second next', reopened, {
+      kind: 'toggleTask',
+      taskId: T(2),
+    })
+    run(
+      'complete the next instance while the reopened one is open: no new instance either',
+      reopened,
+      { kind: 'toggleTask', taskId: T(3) },
+    )
+    run(
+      'complete an instance while the other one is done: the next one appears',
+      {
+        ...reopened,
+        tasks: reopened.tasks.map((t) =>
+          t.id === T(3)
+            ? { ...t, status: 'completed' as const, completedAt: '2026-03-10T08:00:00.000Z' }
+            : t,
+        ),
+      },
+      { kind: 'toggleTask', taskId: T(2) },
+    )
 
     // Deleting
     run('delete a plain task', world({ tasks: [task(1)] }), { kind: 'deleteTask', taskId: T(1) })
@@ -1455,6 +1490,10 @@ suite(
       daily({}, { basis: 'completion', every: 10 }),
       { kind: 'deleteTask', taskId: T(2) },
     )
+    run('delete an open instance while another one is open: nothing takes its place', reopened, {
+      kind: 'deleteTask',
+      taskId: T(2),
+    })
     run(
       'delete a completed instance',
       {

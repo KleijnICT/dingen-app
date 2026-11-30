@@ -18,6 +18,7 @@ export {
 } from '@dingen/core'
 
 import {
+  CHECKED_LINGER_MS,
   commitTask,
   convertTaskToProject,
   type MoveTarget,
@@ -130,22 +131,46 @@ export function createInboxTask(engine: Writer, ws: Snapshot, tagId: string | nu
   return task
 }
 
-const LINGER_MS = 1200
+/**
+ * The tasks a list shows while some linger: `visible` plus the lingering ones that left it
+ * (looked up in `all`, so they show as they are now), each in its place by `sort`.
+ */
+export function withLingering(
+  visible: Task[],
+  all: Task[],
+  lingering: ReadonlySet<string>,
+  sort: (a: Task, b: Task) => number = views.byOrder,
+): Task[] {
+  if (lingering.size === 0) return visible
+  const byId = new Map(all.map((t) => [t.id, t]))
+  const shown = [...visible]
+  for (const id of lingering) {
+    const current = byId.get(id)
+    if (current && !current.deleted && !shown.some((t) => t.id === id)) shown.push(current)
+  }
+  return shown.sort(sort)
+}
 
 /**
- * Tasks that were just checked off stay visible for a moment so the action
- * registers; after that they leave the list. Returns the tasks to show and a
- * toggle that handles the lingering.
+ * A task whose checkbox was just clicked stays where it is for `CHECKED_LINGER_MS`, so the
+ * action registers and can be undone: clicking the checkbox again within that time puts it
+ * back, in place. After that it leaves the list (when it no longer belongs there). Every task
+ * gets its own time. In the Logbook the same holds the other way round: a reopened task stays
+ * a moment before it goes back to its list.
+ *
+ * Returns the tasks to show, a toggle that handles the lingering, and `place`: the task as it
+ * was before its first click, for a list that places a task by a field the click changes
+ * (the Logbook, by `completedAt`).
  */
 export function useLinger(
   visible: Task[],
   ws: Snapshot,
   engine: Writer,
   sort: (a: Task, b: Task) => number = views.byOrder,
-): { shown: Task[]; toggle: (task: Task) => void } {
-  const all = ws.tasks
+): { shown: Task[]; toggle: (task: Task) => void; place: (task: Task) => Task } {
   const [lingering, setLingering] = useState<Set<string>>(new Set())
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const before = useRef(new Map<string, Task>())
 
   useEffect(() => {
     const pending = timers.current
@@ -154,19 +179,12 @@ export function useLinger(
     }
   }, [])
 
-  let shown = visible
-  if (lingering.size > 0) {
-    const byId = new Map(all.map((t) => [t.id, t]))
-    shown = [...visible]
-    for (const id of lingering) {
-      const current = byId.get(id)
-      if (current && !shown.some((t) => t.id === id)) shown.push(current)
-    }
-    shown.sort(sort)
-  }
+  const place = (task: Task): Task => before.current.get(task.id) ?? task
+  const shown = withLingering(visible, ws.tasks, lingering, (a, b) => sort(place(a), place(b)))
 
   function toggle(task: Task) {
     toggleTask(engine, ws, task)
+    if (!before.current.has(task.id)) before.current.set(task.id, task)
     setLingering((s) => new Set(s).add(task.id))
     const existing = timers.current.get(task.id)
     if (existing) clearTimeout(existing)
@@ -174,14 +192,15 @@ export function useLinger(
       task.id,
       setTimeout(() => {
         timers.current.delete(task.id)
+        before.current.delete(task.id)
         setLingering((s) => {
           const next = new Set(s)
           next.delete(task.id)
           return next
         })
-      }, LINGER_MS),
+      }, CHECKED_LINGER_MS),
     )
   }
 
-  return { shown, toggle }
+  return { shown, toggle, place }
 }

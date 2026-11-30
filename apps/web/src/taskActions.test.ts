@@ -1,6 +1,6 @@
-import { newTask, orderBetween } from '@dingen/core'
+import { CHECKED_LINGER_MS, newTask, orderBetween, views } from '@dingen/core'
 import { describe, expect, it } from 'vitest'
-import { batchFields, createListTask, newInboxTask } from './taskActions.js'
+import { batchFields, createListTask, newInboxTask, withLingering } from './taskActions.js'
 
 describe('newInboxTask', () => {
   const a0 = orderBetween(null, null)
@@ -84,5 +84,60 @@ describe('batchFields', () => {
     const changes = batchFields([one, two, three], (task) => (task === two ? {} : { order: a0 }))
     expect(changes[1]?.fields).toEqual({})
     expect((changes[0]?.fields.order as string) < (changes[2]?.fields.order as string)).toBe(true)
+  })
+})
+
+describe('withLingering', () => {
+  const a = newTask({ title: 'A', order: 'a1' })
+  const b = newTask({ title: 'B', order: 'a2' })
+  const c = newTask({ title: 'C', order: 'a3' })
+  const done = (task: typeof a) => ({
+    ...task,
+    status: 'completed' as const,
+    completedAt: '2026-11-30T10:00:00.000Z',
+  })
+
+  it('lingers for four seconds, the same on every client', () => {
+    expect(CHECKED_LINGER_MS).toBe(4000)
+  })
+
+  it('shows the list as it is when nothing lingers', () => {
+    const visible = [a, c]
+    expect(withLingering(visible, [a, done(b), c], new Set())).toBe(visible)
+  })
+
+  it('keeps a task that was just checked off in its place, checked', () => {
+    const shown = withLingering([a, c], [a, done(b), c], new Set([b.id]))
+    expect(shown.map((t) => t.title)).toEqual(['A', 'B', 'C'])
+    expect(shown[1]?.status).toBe('completed')
+  })
+
+  it('shows a task once when it is reopened while it lingers', () => {
+    const shown = withLingering([a, b, c], [a, b, c], new Set([b.id]))
+    expect(shown.map((t) => t.title)).toEqual(['A', 'B', 'C'])
+    expect(shown[1]?.status).toBe('open')
+  })
+
+  it('lets several tasks linger at once', () => {
+    const shown = withLingering([b], [done(a), b, done(c)], new Set([a.id, c.id]))
+    expect(shown.map((t) => t.title)).toEqual(['A', 'B', 'C'])
+  })
+
+  it('drops a lingering task that was deleted meanwhile', () => {
+    const shown = withLingering([a], [a, { ...done(b), deleted: true }], new Set([b.id]))
+    expect(shown.map((t) => t.title)).toEqual(['A'])
+  })
+
+  it('keeps a task reopened in the Logbook where it stood, by the given sort', () => {
+    const first = { ...done(a), completedAt: '2026-11-30T12:00:00.000Z' }
+    const second = { ...done(b), completedAt: '2026-11-30T11:00:00.000Z' }
+    const third = { ...done(c), completedAt: '2026-11-30T10:00:00.000Z' }
+    // `second` was reopened: it is no longer in the Logbook, and placed by how it was before.
+    const place = (t: typeof a) => (t.id === b.id ? second : t)
+    const shown = withLingering([first, third], [first, b, third], new Set([b.id]), (x, y) =>
+      views.byCompletedDesc(place(x), place(y)),
+    )
+    expect(shown.map((t) => t.title)).toEqual(['A', 'B', 'C'])
+    expect(shown[1]?.status).toBe('open')
   })
 })

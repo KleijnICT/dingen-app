@@ -128,6 +128,13 @@ function clearedSchedule(task: Task, fields: Record<string, unknown>): Record<st
   return cleared
 }
 
+/**
+ * How long a task that was just checked off stays in its list before it leaves, in
+ * milliseconds. Within that time the checkbox reopens it in place. The same on every client
+ * (spec/entities.md §11).
+ */
+export const CHECKED_LINGER_MS = 4000
+
 export function toggleTask(w: Writer, ws: Snapshot, task: Task): void {
   const completing = task.status === 'open'
   w.mutate('task', task.id, {
@@ -145,12 +152,15 @@ export function deleteTask(w: Writer, ws: Snapshot, task: Task): void {
 
 /**
  * Creates the next instance after `task`. On a schedule the next date follows
- * the instance's own date; after completion it follows `completedOn`.
+ * the instance's own date; after completion it follows `completedOn`. Nothing
+ * is created while another instance of the template is open.
  */
 function spawnNext(w: Writer, ws: Snapshot, task: Task, completedOn: string | null): void {
   const template = task.templateId ? ws.templateById.get(task.templateId) : undefined
   const rule = template?.repeat
   if (!template || !rule) return
+  // A reopened instance stands beside the next one its completion made: no second next.
+  if (hasOtherOpenInstance(ws, template.id, task.id)) return
   const instanceDate = task.when.kind === 'date' ? task.when.date : ws.today
   const after = rule.basis === 'completion' ? (completedOn ?? ws.today) : instanceDate
   const next = nextOccurrence(rule, after, ws.today)
@@ -159,6 +169,13 @@ function spawnNext(w: Writer, ws: Snapshot, task: Task, completedOn: string | nu
   w.create('task', instance)
   const items = instanceChecklist(ws.checklistByTask.get(template.id) ?? [], instance.id)
   for (const item of items) w.create('checklistItem', item)
+}
+
+/** Is another instance of this template open (and not deleted)? */
+function hasOtherOpenInstance(ws: Snapshot, templateId: string, exceptId: string): boolean {
+  return ws.tasks.some(
+    (t) => t.templateId === templateId && t.id !== exceptId && t.status === 'open' && !t.deleted,
+  )
 }
 
 /**

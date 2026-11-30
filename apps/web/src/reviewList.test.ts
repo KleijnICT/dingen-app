@@ -1,6 +1,6 @@
 import { buildSnapshot, newArea, newProject, newTask, reviewQueue } from '@dingen/core'
 import { describe, expect, it } from 'vitest'
-import { openCount, reviewAge, selectAfterReviewed } from './reviewList.js'
+import { openCount, reviewAge, reviewCount, selectAfterReviewed } from './reviewList.js'
 
 const today = '2026-11-20'
 // Reviewed on these days, every week by default: due a week later.
@@ -80,5 +80,38 @@ describe('openCount', () => {
 
   it("counts only an area's own open tasks, not its projects'", () => {
     expect(openCount(entry(home.id), tasks)).toBe(1)
+  })
+})
+
+describe('reviewCount', () => {
+  it('counts what is due for review: the length of the queue', () => {
+    expect(reviewCount(ws)).toBe(3)
+    expect(reviewCount(ws)).toBe(queue.length)
+  })
+
+  it('leaves out what is not due yet, completed projects and deleted areas', () => {
+    const done = newProject({ title: 'Done', order: 'd', status: 'completed' })
+    const gone = newArea({ title: 'Gone', order: 'b', deleted: true })
+    const more = buildSnapshot(today, {
+      areas: [home, gone],
+      projects: [garden, tax, later, done],
+      tasks: [],
+      headings: [],
+      tags: [],
+      checklist: [],
+    })
+    expect(reviewCount(more)).toBe(3)
+  })
+
+  it('is zero when nothing is due, so the sidebar shows no count', () => {
+    const none = buildSnapshot(today, {
+      areas: [],
+      projects: [later],
+      tasks: [],
+      headings: [],
+      tags: [],
+      checklist: [],
+    })
+    expect(reviewCount(none)).toBe(0)
   })
 })
