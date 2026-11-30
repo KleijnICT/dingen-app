@@ -20,7 +20,7 @@ import {
   toggleInSelection,
 } from '../selection.js'
 import { useEngine, useWorkspace } from '../store/context.js'
-import { deleteTask } from '../taskActions.js'
+import { deleteTask, deleteTasks } from '../taskActions.js'
 import { type ClickHow, listKeyAction, rowClickAction } from '../taskPanel.js'
 import { type PanelFocus, TaskPanel } from './TaskPanel.js'
 import type { RowProps } from './TaskRow.js'
@@ -134,8 +134,9 @@ export function useTaskList(
       const ids = selection.map((t) => t.id)
       const next = selecting ? null : nextAfterRemoval(ids, rowIds())
       if (openId && ids.includes(openId)) setTaskParam(null)
-      // One snapshot for all of them; the sync engine pushes the changes together.
-      for (const task of selection) deleteTask(engine, ws, task)
+      // One after another, so the last open instance of a repeating task makes the next one;
+      // the sync engine pushes the changes together.
+      deleteTasks(engine, ws, selection)
       setAskingDelete(false)
       setSelection(selectOne(next))
       if (selecting) setSelecting(false)

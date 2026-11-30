@@ -6,6 +6,7 @@ export {
   deleteArea,
   deleteProject,
   deleteTask,
+  deleteTasks,
   duplicateTask,
   type MoveTarget,
   mirrorChecklist,

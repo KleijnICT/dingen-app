@@ -55,7 +55,15 @@ export function useBuildWorkspace(today: string): Workspace {
     const tags = engine.entities('tag') as Tag[]
     const checklist = engine.entities('checklistItem') as ChecklistItem[]
     return {
-      ...buildSnapshot(today, { tasks, projects, areas, headings, tags, checklist }),
+      ...buildSnapshot(today, {
+        tasks,
+        projects,
+        areas,
+        headings,
+        tags,
+        checklist,
+        history: engine.history,
+      }),
       projectById: new Map(projects.map((p) => [p.id, p])),
       areaById: new Map(areas.map((a) => [a.id, a])),
       headingById: new Map(headings.map((h) => [h.id, h])),

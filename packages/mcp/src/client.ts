@@ -15,6 +15,7 @@ import {
   type EntityType,
   entitySchemas,
   type Heading,
+  type History,
   isDeleted,
   type Member,
   mergeCursor,
@@ -357,6 +358,23 @@ export class DingenClient implements Writer {
     return items
   }
 
+  /**
+   * What the actions need beyond the live entities (see `History` in @dingen/core): the field
+   * timestamps of a record, and every checklist item of a task, the deleted ones too.
+   */
+  readonly history: History = {
+    fieldTs: (entityType, id) => this.records.get(recordKey(entityType, id))?.fieldTs,
+    checklist: (taskId) => {
+      const items: ChecklistItem[] = []
+      for (const rec of this.records.values()) {
+        if (rec.entityType !== 'checklistItem' || rec.data.taskId !== taskId) continue
+        const parsed = entitySchemas.checklistItem.safeParse(rec.data)
+        if (parsed.success) items.push(parsed.data)
+      }
+      return items
+    },
+  }
+
   snapshot(): Snapshot {
     return buildSnapshot(this.today, {
       tasks: this.entities<Task>('task'),
@@ -365,6 +383,7 @@ export class DingenClient implements Writer {
       headings: this.entities<Heading>('heading'),
       tags: this.entities<Tag>('tag'),
       checklist: this.entities<ChecklistItem>('checklistItem'),
+      history: this.history,
     })
   }
 

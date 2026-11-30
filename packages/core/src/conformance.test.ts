@@ -55,7 +55,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 3
+const CONFORMANCE_VERSION = 4
 
 const DIR = '../../../spec/conformance'
 
@@ -631,6 +631,11 @@ interface World {
   headings: Heading[]
   tags: Tag[]
   checklist: ChecklistItem[]
+  /**
+   * Only in the actions suite, and only where a case needs it: `fieldTs` of records, by entity
+   * id. A record that is not listed has an unknown history.
+   */
+  fieldTs?: Record<string, Record<string, string>>
 }
 const world = (w: Partial<World>): World => ({
   tasks: [],
@@ -1210,7 +1215,11 @@ suite(
 
 type Action =
   | { kind: 'toggleTask'; taskId: string }
+  | { kind: 'toggleTasks'; taskIds: string[] }
+  | { kind: 'cancelTask'; taskId: string }
+  | { kind: 'cancelTasks'; taskIds: string[] }
   | { kind: 'deleteTask'; taskId: string }
+  | { kind: 'deleteTasks'; taskIds: string[] }
   | { kind: 'changeTask'; taskId: string; fields: Record<string, unknown> }
   | { kind: 'moveTask'; taskId: string; target: actions.MoveTarget }
   | { kind: 'setRepeat'; taskId: string; rule: Repeat }
@@ -1235,6 +1244,10 @@ function perform(w: World, today: string, action: Action): Write[] {
     headings: live(w.headings),
     tags: live(w.tags),
     checklist: live(w.checklist),
+    history: {
+      fieldTs: (_type, entityId) => w.fieldTs?.[entityId],
+      checklist: (taskId) => w.checklist.filter((i) => i.taskId === taskId),
+    },
   })
   const writes: Write[] = []
   const writer: actions.Writer = {
@@ -1254,8 +1267,32 @@ function perform(w: World, today: string, action: Action): Write[] {
       case 'toggleTask':
         actions.toggleTask(writer, ws, find(ws.tasks, action.taskId))
         break
+      case 'toggleTasks':
+        actions.toggleTasks(
+          writer,
+          ws,
+          action.taskIds.map((taskId) => find(ws.tasks, taskId)),
+        )
+        break
+      case 'cancelTask':
+        actions.cancelTask(writer, ws, find(ws.tasks, action.taskId))
+        break
+      case 'cancelTasks':
+        actions.cancelTasks(
+          writer,
+          ws,
+          action.taskIds.map((taskId) => find(ws.tasks, taskId)),
+        )
+        break
       case 'deleteTask':
         actions.deleteTask(writer, ws, find(ws.tasks, action.taskId))
+        break
+      case 'deleteTasks':
+        actions.deleteTasks(
+          writer,
+          ws,
+          action.taskIds.map((taskId) => find(ws.tasks, taskId)),
+        )
         break
       case 'changeTask':
         actions.commitTask(writer, ws, find(ws.tasks, action.taskId), action.fields)
@@ -1448,7 +1485,7 @@ suite(
       ...daily(),
       tasks: [
         ...daily().tasks,
-        task(3, {
+        task(5, {
           title: 'Water the plants',
           when: on('2026-03-11'),
           areaId: A1,
@@ -1464,19 +1501,264 @@ suite(
     run(
       'complete the next instance while the reopened one is open: no new instance either',
       reopened,
-      { kind: 'toggleTask', taskId: T(3) },
+      { kind: 'toggleTask', taskId: T(5) },
     )
     run(
       'complete an instance while the other one is done: the next one appears',
       {
         ...reopened,
         tasks: reopened.tasks.map((t) =>
-          t.id === T(3)
+          t.id === T(5)
             ? { ...t, status: 'completed' as const, completedAt: '2026-03-10T08:00:00.000Z' }
             : t,
         ),
       },
       { kind: 'toggleTask', taskId: T(2) },
+    )
+
+    // Reopening takes back the next instance that the completion made, while it is untouched.
+    const DONE_AT = '2026-03-10T08:00:00.000Z'
+    const stamp = (n: number) => formatTimestamp(Date.parse(DONE_AT), n, 'DEVICE0A')
+    /** `fieldTs` of a record as its creation left it: every field at one timestamp. */
+    const made = (entity: Task | ChecklistItem, n: number): Record<string, string> =>
+      Object.fromEntries(
+        Object.keys(entity)
+          .filter((key) => key !== 'id')
+          .map((key) => [key, stamp(n)]),
+      )
+    /**
+     * Task 2 was completed at DONE_AT, which made task 5 for the day after with a fresh
+     * checklist (items 6 and 7). `next` changes task 5, `fieldTs` its timestamps.
+     */
+    const undo = (
+      o: {
+        rule?: Partial<Repeat>
+        done?: Partial<Task>
+        next?: Partial<Task>
+        nextTs?: Record<string, string>
+        items?: ChecklistItem[]
+        itemTs?: Record<string, Record<string, string>>
+      } = {},
+    ): World => {
+      const base = daily({}, o.rule)
+      const next = task(5, {
+        title: 'Water the plants',
+        notes: 'Not the cactus',
+        when: on('2026-03-11'),
+        areaId: A1,
+        templateId: T(1),
+        daypart: 'morning',
+        duration: 10,
+        reminder: { daysBefore: 0, time: '08:00' },
+        tagIds: [id('tag', 1)],
+        createdAt: DONE_AT,
+        order: 'a8',
+        ...o.next,
+      })
+      const items = o.items ?? [
+        item(6, T(5), { createdAt: DONE_AT, order: 'a0' }),
+        item(7, T(5), { createdAt: DONE_AT }),
+      ]
+      return {
+        ...base,
+        tasks: [
+          ...base.tasks.map((t) =>
+            t.id === T(2)
+              ? { ...t, status: 'completed' as const, completedAt: DONE_AT, ...o.done }
+              : t,
+          ),
+          next,
+        ],
+        checklist: [...base.checklist, ...items],
+        fieldTs: {
+          [T(5)]: { ...made(next, 1), ...o.nextTs },
+          ...Object.fromEntries(items.map((i, n) => [i.id, made(i, n + 2)])),
+          ...o.itemTs,
+        },
+      }
+    }
+    const reopen: Action = { kind: 'toggleTask', taskId: T(2) }
+    run('reopen an instance: the untouched next one is taken back', undo(), reopen)
+    run(
+      'reopen an instance, repeat after completion: the next one is taken back',
+      undo({ rule: { basis: 'completion', every: 10 }, next: { when: on('2026-03-20') } }),
+      reopen,
+    )
+    run(
+      'reopen a canceled instance: the next one is taken back',
+      undo({ done: { status: 'canceled' } }),
+      reopen,
+    )
+    run(
+      'reopen an instance: the next one was renamed, it stays',
+      undo({ next: { title: 'Water the ferns' }, nextTs: { title: stamp(9) } }),
+      reopen,
+    )
+    run(
+      'reopen an instance: the next one was moved to another day, it stays',
+      undo({ next: { when: on('2026-03-12') }, nextTs: { when: stamp(9) } }),
+      reopen,
+    )
+    run(
+      'reopen an instance: a field of the next one was written again with the same value, it stays',
+      undo({ nextTs: { order: stamp(9) } }),
+      reopen,
+    )
+    run(
+      'reopen an instance: an item of the next one was ticked, it stays',
+      undo({
+        items: [
+          item(6, T(5), { createdAt: DONE_AT, order: 'a0', done: true }),
+          item(7, T(5), { createdAt: DONE_AT }),
+        ],
+        itemTs: {
+          [id('checklistItem', 6)]: {
+            ...made(item(6, T(5)), 2),
+            done: stamp(9),
+          },
+        },
+      }),
+      reopen,
+    )
+    run(
+      'reopen an instance: an item of the next one was deleted, it stays',
+      undo({
+        items: [
+          item(6, T(5), { createdAt: DONE_AT, order: 'a0', deleted: true }),
+          item(7, T(5), { createdAt: DONE_AT }),
+        ],
+        itemTs: {
+          [id('checklistItem', 6)]: {
+            ...made(item(6, T(5)), 2),
+            deleted: stamp(9),
+          },
+        },
+      }),
+      reopen,
+    )
+    run(
+      'reopen an instance: an item was added to the next one, it stays',
+      undo({
+        items: [
+          item(6, T(5), { createdAt: DONE_AT, order: 'a0' }),
+          item(7, T(5), { createdAt: DONE_AT }),
+          item(8, T(5), { createdAt: '2026-03-10T08:05:00.000Z', order: 'a2' }),
+        ],
+      }),
+      reopen,
+    )
+    run(
+      'reopen an instance: the next one is completed, nothing else changes',
+      undo({
+        next: { status: 'completed', completedAt: '2026-03-10T09:00:00.000Z' },
+        nextTs: { status: stamp(9), completedAt: stamp(9) },
+      }),
+      reopen,
+    )
+    run(
+      'reopen an instance: the next one is deleted already, nothing else changes',
+      undo({ next: { deleted: true }, nextTs: { deleted: stamp(9) } }),
+      reopen,
+    )
+    run(
+      'reopen an instance: no instance was created at the instant of its completion, nothing else changes',
+      undo({ next: { createdAt: '2026-03-10T08:00:00.001Z' } }),
+      reopen,
+    )
+    run(
+      'reopen an instance: the history of the next one is unknown, it stays',
+      { ...undo(), fieldTs: {} },
+      reopen,
+    )
+    // Long after: task 5 was completed too, which made task 6. Reopening task 2 leaves task 6.
+    const longAfter = (() => {
+      const w = undo({
+        next: { status: 'completed', completedAt: '2026-03-10T09:00:00.000Z' },
+        nextTs: { status: stamp(9), completedAt: stamp(9) },
+      })
+      const later = task(6, {
+        title: 'Water the plants',
+        when: on('2026-03-12'),
+        areaId: A1,
+        templateId: T(1),
+        createdAt: '2026-03-10T09:00:00.000Z',
+        order: 'a9',
+      })
+      return {
+        ...w,
+        tasks: [...w.tasks, later],
+        fieldTs: { ...w.fieldTs, [T(6)]: made(later, 20) },
+      }
+    })()
+    run(
+      'reopen an instance from the Logbook long after: a later instance is not its next one',
+      longAfter,
+      reopen,
+    )
+    run('reopen the instance before the open one: that one is taken back', longAfter, {
+      kind: 'toggleTask',
+      taskId: T(5),
+    })
+    run('cancel an instance: the next one appears', daily(), { kind: 'cancelTask', taskId: T(2) })
+    run('cancel a plain task', world({ tasks: [task(1)] }), { kind: 'cancelTask', taskId: T(1) })
+
+    // Several tasks in one go: one after another, each against what the ones before left.
+    const both = [T(2), T(5)]
+    run('complete every open instance at once: the last one makes the next', reopened, {
+      kind: 'toggleTasks',
+      taskIds: both,
+    })
+    run('delete every open instance at once: the last one makes the next', reopened, {
+      kind: 'deleteTasks',
+      taskIds: both,
+    })
+    run('cancel every open instance at once: the last one makes the next', reopened, {
+      kind: 'cancelTasks',
+      taskIds: both,
+    })
+    run('complete every open instance at once, in the other order', reopened, {
+      kind: 'toggleTasks',
+      taskIds: [T(5), T(2)],
+    })
+    const three: World = {
+      ...reopened,
+      tasks: [
+        ...reopened.tasks,
+        task(6, {
+          title: 'Water the plants',
+          when: on('2026-03-12'),
+          areaId: A1,
+          templateId: T(1),
+          order: 'a3',
+        }),
+      ],
+    }
+    run('complete two of three open instances at once: no next one', three, {
+      kind: 'toggleTasks',
+      taskIds: both,
+    })
+    run('delete two of three open instances at once: no next one', three, {
+      kind: 'deleteTasks',
+      taskIds: both,
+    })
+    run(
+      'complete a selection with a plain task and the only open instance',
+      { ...daily(), tasks: [...daily().tasks, task(9, { title: 'Plain' })] },
+      { kind: 'toggleTasks', taskIds: [T(9), T(2)] },
+    )
+    run('a task listed twice is taken once', world({ tasks: [task(1)] }), {
+      kind: 'toggleTasks',
+      taskIds: [T(1), T(1)],
+    })
+    run(
+      'toggle a completed instance and its untouched next one at once: the next one is taken back and skipped',
+      undo(),
+      { kind: 'toggleTasks', taskIds: both },
+    )
+    run(
+      'toggle the next one and then the completed instance at once: the next one was just changed, it stays',
+      undo(),
+      { kind: 'toggleTasks', taskIds: [T(5), T(2)] },
     )
 
     // Deleting

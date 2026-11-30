@@ -84,12 +84,17 @@ export function firstOccurrence(rule: Repeat, today: CalendarDate): CalendarDate
 }
 
 /** Een nieuw exemplaar van een template op `date`, nog zonder plek (`order`). */
-export function instanceOf(template: Task, date: CalendarDate, order: string): Task {
+export function instanceOf(
+  template: Task,
+  date: CalendarDate,
+  order: string,
+  now: string = new Date().toISOString(),
+): Task {
   const deadlineDays = template.repeat?.deadlineDays ?? null
   return {
     ...template,
     id: ulid(),
-    createdAt: new Date().toISOString(),
+    createdAt: now,
     deleted: false,
     status: 'open',
     completedAt: null,
@@ -103,14 +108,18 @@ export function instanceOf(template: Task, date: CalendarDate, order: string): T
 }
 
 /** Een verse kopie van een checklist voor een nieuw exemplaar: alles onafgevinkt. */
-export function instanceChecklist(templateItems: ChecklistItem[], taskId: string): ChecklistItem[] {
+export function instanceChecklist(
+  templateItems: ChecklistItem[],
+  taskId: string,
+  now: string = new Date().toISOString(),
+): ChecklistItem[] {
   return templateItems
     .filter((i) => !i.deleted)
     .sort((a, b) => compareOrder(a.order, b.order))
     .map((i) => ({
       ...i,
       id: ulid(),
-      createdAt: new Date().toISOString(),
+      createdAt: now,
       taskId,
       done: false,
     }))

@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.0.0-beta.4
+
+Undoing a repeating task no longer leaves two of them. A pre-release;
+`:latest` points to it. No database migration. The sync protocol is
+unchanged (4), so apps from 1.0.0-beta.1 keep syncing. Reload the web app to
+get the new version.
+
+- Repeating tasks: when you check off an instance and undo that (or reopen
+  it from the Logbook), the next instance that the check made is taken back,
+  as long as nothing changed it. A next instance you changed (title, notes,
+  checklist, date, daypart, tags, place, order), completed or deleted stays,
+  and so does everything after it.
+- Duplicates that already exist are not cleaned up automatically. Where a
+  repeating task shows twice, delete one by hand; the series goes on from
+  the other.
+- Deleting a selection that holds every open instance of a repeating task
+  now makes the next instance. It used to end the series silently: each one
+  saw the other as still open.
+- MCP: `cancel_task` on an instance of a repeating task makes the next
+  instance, as completing does; it used to end the series. `reopen_task`
+  takes the next instance back as described above.
+- An instance made by a version before this one is recognised only when it
+  was created in the same millisecond as the completion; otherwise undoing
+  leaves it, as in 1.0.0-beta.3.
+- Specification: `spec/entities.md` §9.1 to 9.3 give the exact rules for
+  every client (which instance is "the next one", when it is untouched, what
+  concurrent devices end up with, and how a selection is handled). The
+  conformance set is version 4: 27 new cases in `actions.json`, with the new
+  actions `toggleTasks`, `cancelTask`, `cancelTasks` and `deleteTasks`, and
+  `fieldTs` in the input where a case needs it. The repeating tasks in three
+  cases of version 3 got another id; they clashed with a plain task.
+
 ## 1.0.0-beta.3
 
 Undo for checking off, and a count beside Review. A pre-release; `:latest`

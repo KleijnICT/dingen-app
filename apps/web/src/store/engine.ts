@@ -1,6 +1,7 @@
 import {
   applyChange,
   type Change,
+  type ChecklistItem,
   CLIENT_OUTDATED,
   CLIENT_OUTDATED_STATUS,
   type Clock,
@@ -8,6 +9,7 @@ import {
   type Entity,
   EntityType,
   entitySchemas,
+  type History,
   isDeleted,
   mergeCursor,
   clientId as newClientId,
@@ -153,6 +155,23 @@ export class SyncEngine {
   }
 
   getVersion = (): number => this.version
+
+  /**
+   * What the actions need beyond the live entities (see `History` in @dingen/core): the field
+   * timestamps of a record, and every checklist item of a task, the deleted ones too.
+   */
+  readonly history: History = {
+    fieldTs: (entityType, id) => this.records.get(recordKey(entityType, id))?.fieldTs,
+    checklist: (taskId) => {
+      const items: ChecklistItem[] = []
+      for (const rec of this.records.values()) {
+        if (rec.entityType !== 'checklistItem' || rec.data.taskId !== taskId) continue
+        const parsed = entitySchemas.checklistItem.safeParse(rec.data)
+        if (parsed.success) items.push(parsed.data)
+      }
+      return items
+    },
+  }
 
   /** Alle geldige, niet-verwijderde entiteiten van één type; gecachet per versie. */
   entities<T extends EntityType>(entityType: T): Extract<Entity, { id: string }>[] {

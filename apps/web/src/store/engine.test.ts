@@ -1,11 +1,14 @@
 import 'fake-indexeddb/auto'
 import {
   applyChange,
+  buildSnapshot,
   type Change,
+  type ChecklistItem,
   clientOutdatedBody,
   createClock,
   type EntityRecord,
   newArea,
+  newChecklistItem,
   newTask,
   type Placed,
   PROTOCOL_HEADER,
@@ -16,6 +19,7 @@ import {
   type SpaceInfo,
   SYNC_PROTOCOL,
   type Task,
+  toggleTask,
   ulid,
 } from '@dingen/core'
 import { describe, expect, it } from 'vitest'
@@ -318,6 +322,106 @@ describe('SyncEngine', () => {
     expect(a.status).toBe('unauthorized')
     expect(called).toBe(true)
     a.stop()
+  })
+})
+
+describe('SyncEngine and the undo of a repeating task', () => {
+  const today = '2026-11-30'
+  const snapshot = (e: SyncEngine) =>
+    buildSnapshot(today, {
+      tasks: e.entities('task') as Task[],
+      projects: [],
+      areas: [],
+      headings: [],
+      tags: [],
+      checklist: e.entities('checklistItem') as ChecklistItem[],
+      history: e.history,
+    })
+  const toggle = (e: SyncEngine, id: string) => {
+    const ws = snapshot(e)
+    const task = ws.tasks.find((t) => t.id === id)
+    if (!task) throw new Error('no such task')
+    toggleTask(e, ws, task)
+  }
+  const instances = (e: SyncEngine, templateId: string) =>
+    (e.entities('task') as Task[]).filter((t) => t.templateId === templateId)
+
+  async function start() {
+    const server = new FakeServer()
+    const a = engineFor(server)
+    await a.start()
+    const template = newTask({
+      title: 'Water the plants',
+      when: { kind: 'anytime' },
+      repeat: {
+        unit: 'day',
+        every: 1,
+        basis: 'schedule',
+        weekdays: [],
+        start: '2026-11-01',
+        until: null,
+        deadlineDays: null,
+      },
+    })
+    const instance = newTask({
+      title: 'Water the plants',
+      when: { kind: 'date', date: today },
+      templateId: template.id,
+    })
+    a.create('task', template)
+    a.create('checklistItem', newChecklistItem({ taskId: template.id, title: 'Tap' }))
+    a.create('task', instance)
+    await settle()
+    await a.sync()
+    return { server, a, template, instance }
+  }
+
+  it('takes the next instance back on the device that made it', async () => {
+    const { a, template, instance } = await start()
+    toggle(a, instance.id)
+    expect(instances(a, template.id)).toHaveLength(2)
+    toggle(a, instance.id)
+    expect(instances(a, template.id).map((t) => [t.id, t.status])).toEqual([[instance.id, 'open']])
+    a.stop()
+  })
+
+  it('takes it back on another device, which got it from the server', async () => {
+    const { server, a, template, instance } = await start()
+    toggle(a, instance.id)
+    await settle()
+    await a.sync()
+
+    // A device that pulled the changes, and one that starts from a snapshot.
+    const b = engineFor(server)
+    await b.start()
+    expect(instances(b, template.id)).toHaveLength(2)
+    toggle(b, instance.id)
+    expect(instances(b, template.id).map((t) => t.id)).toEqual([instance.id])
+    await settle()
+    await b.sync()
+    await a.sync()
+    expect(instances(a, template.id).map((t) => [t.id, t.status])).toEqual([[instance.id, 'open']])
+    a.stop()
+    b.stop()
+  })
+
+  it('leaves a next instance that another device changed', async () => {
+    const { server, a, template, instance } = await start()
+    toggle(a, instance.id)
+    await settle()
+    await a.sync()
+    const b = engineFor(server)
+    await b.start()
+    const next = instances(b, template.id).find((t) => t.id !== instance.id)
+    if (!next) throw new Error('no next instance')
+    b.mutate('task', next.id, { notes: 'Twice this week' })
+    await settle()
+    await b.sync()
+    await a.sync()
+    toggle(a, instance.id)
+    expect(instances(a, template.id)).toHaveLength(2)
+    a.stop()
+    b.stop()
   })
 })
 
