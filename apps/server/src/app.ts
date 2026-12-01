@@ -2,6 +2,7 @@ import type { HealthStatus } from '@dingen/core'
 import { APP_NAME, SYNC_PROTOCOL } from '@dingen/core'
 import { type Context, Hono, type Next } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { HTTPException } from 'hono/http-exception'
 import { ActivityService } from './activity/service.js'
 import { BackupAdmin, type BackupHost } from './admin/backups.js'
 import { readRegistration, seedRegistration } from './admin/registration.js'
@@ -175,12 +176,75 @@ export function createApp(deps: AppDeps) {
     return c.text('Not found', 404)
   })
 
-  app.onError((err, c) => {
-    console.error(err)
-    return c.json({ error: 'internal' }, 500)
-  })
+  app.onError(handleError)
 
   return app
+}
+
+/**
+ * The app's error handler. An HTTPException is an answer, not a fault: Hono's
+ * middleware and the MCP transport throw one to refuse a request (an
+ * unsupported `mcp-protocol-version` is a 400 with a JSON-RPC error). It goes
+ * out with its own status and body, and is logged as one line, with the
+ * `mcp-protocol-version` and `user-agent` the client sent, so the log shows
+ * which client and version it was. Anything else is a fault in the server:
+ * 500 and the stack in the log.
+ */
+export async function handleError(err: Error, c: Context): Promise<Response> {
+  if (err instanceof HTTPException) {
+    const res = err.getResponse()
+    const message = err.message || (await messageOf(res.clone()))
+    const line = `${err.status} ${c.req.method} ${c.req.path}: ${message}${clientOf(c)}`
+    if (err.status >= 500) console.error(line)
+    else console.warn(line)
+    return res
+  }
+  console.error(err)
+  return c.json({ error: 'internal' }, 500)
+}
+
+/** The headers that tell which client it was, as ` [name="value" …]`; empty without them. */
+function clientOf(c: Context): string {
+  const parts = [
+    ['mcp-protocol-version', 40],
+    ['user-agent', 120],
+  ] as const
+  const shown = parts.flatMap(([name, max]) => {
+    const value = c.req.header(name)
+    return value === undefined ? [] : [`${name}="${forLog(value, max)}"`]
+  })
+  return shown.length > 0 ? ` [${shown.join(' ')}]` : ''
+}
+
+/**
+ * A value a client chose, made safe for one log line: only printable ASCII
+ * without the quote and the backslash, everything else (line ends, control
+ * characters) becomes a space, and cut off at `max` characters. So a client
+ * cannot start a new log line or close the quotes around its value.
+ */
+function forLog(value: string, max: number): string {
+  const clean = value
+    .replace(/[^\x20-\x7e]|["\\]/g, ' ')
+    .replace(/ +/g, ' ')
+    .trim()
+  return clean.length > max ? `${clean.slice(0, max)}…` : clean
+}
+
+/** What a refusal says, for the log: the JSON-RPC error message, else the start of the body. */
+async function messageOf(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '')
+  let message = text
+  try {
+    const body = JSON.parse(text) as { error?: unknown }
+    const error = body.error
+    if (typeof error === 'string') message = error
+    else if (error && typeof (error as { message?: unknown }).message === 'string') {
+      message = (error as { message: string }).message
+    }
+  } catch {
+    // Not JSON: the text itself.
+  }
+  return message.replace(/\s+/g, ' ').trim().slice(0, 200)
 }
 
 /** Push met de VAPID-sleutels van deze server (uit env of database). */
