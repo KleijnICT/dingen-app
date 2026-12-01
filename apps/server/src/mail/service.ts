@@ -5,6 +5,8 @@ export interface MailMessage {
   to: string
   subject: string
   text: string
+  /** Where a reply goes, when not to the sender. A bare address. */
+  replyTo?: string
 }
 
 /** Hands one message to the mail server; rejects when that fails. */

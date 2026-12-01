@@ -83,6 +83,8 @@ export interface AuthStatus {
   demo?: boolean
   /** Mail is set up: "Forgot password?" can send a link. */
   passwordReset?: boolean
+  /** Invitation only, and the administrator takes requests: offer "Request an invitation". */
+  invitationRequest?: boolean
 }
 
 /** `POST /api/auth/login`: signed in, or (two-step verification) a code is needed first. */

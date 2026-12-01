@@ -11,6 +11,13 @@ import {
 } from './api.js'
 import { getLocale, useT } from './i18n/index.js'
 import { inviteFromSearch, withoutInvite } from './invite.js'
+import {
+  canRequestInvitation,
+  REQUEST_MESSAGE_MAX,
+  REQUEST_NAME_MAX,
+  requestBody,
+  requestErrorKey,
+} from './inviteRequest.js'
 import { resetFromSearch, withoutReset } from './reset.js'
 
 interface Props {
@@ -19,10 +26,11 @@ interface Props {
 }
 
 /**
- * Sign in, register, "Forgot password?", the two-step code after the
- * password, and "Choose a new password" from a reset link (`?reset=…`).
+ * Sign in, register, "Forgot password?", "Request an invitation", the
+ * two-step code after the password, and "Choose a new password" from a
+ * reset link (`?reset=…`).
  */
-type Mode = 'login' | 'register' | 'forgot' | 'twoStep' | 'reset'
+type Mode = 'login' | 'register' | 'forgot' | 'request' | 'twoStep' | 'reset'
 
 export function AuthScreen({ status, onSignedIn }: Props) {
   const t = useT()
@@ -48,6 +56,9 @@ export function AuthScreen({ status, onSignedIn }: Props) {
   )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  // "Request an invitation": who asks, and a few words for the administrator.
+  const [name, setName] = useState('')
+  const [message, setMessage] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -155,6 +166,14 @@ export function AuthScreen({ status, onSignedIn }: Props) {
         setNotice(t('auth.forgot.sent', { email }))
         return
       }
+      if (mode === 'request') {
+        const body = requestBody(email, name, message)
+        await api.post('/api/auth/invitation-request', body)
+        setNotice(t('auth.request.sent', { email: body.email }))
+        setName('')
+        setMessage('')
+        return
+      }
       if (mode === 'reset') {
         await api.post('/api/auth/reset', { token: reset, password })
         leaveReset(t('auth.reset.done'))
@@ -183,7 +202,8 @@ export function AuthScreen({ status, onSignedIn }: Props) {
     } catch (err) {
       // Too slow or too many wrong codes: start over with the password.
       if (mode === 'twoStep' && err instanceof ApiError && err.status !== 401) switchTo('login')
-      setError(errorText(err))
+      const own = mode === 'request' && err instanceof ApiError ? requestErrorKey(err) : null
+      setError(own ? t(own) : errorText(err))
     } finally {
       setBusy(false)
     }
@@ -194,30 +214,38 @@ export function AuthScreen({ status, onSignedIn }: Props) {
       ? t('auth.reset.prompt')
       : mode === 'forgot'
         ? t('auth.forgot.intro')
-        : mode === 'twoStep'
-          ? useRecovery
-            ? t('auth.twoStep.recoveryPrompt')
-            : t('auth.twoStep.prompt')
-          : mode === 'register'
-            ? inviteState === 'valid'
-              ? t('invite.welcome')
-              : status.hasUsers
-                ? t('auth.createAccount')
-                : t('auth.welcomeFirst')
-            : t('auth.signInPrompt')
+        : mode === 'request'
+          ? t('auth.request.intro')
+          : mode === 'twoStep'
+            ? useRecovery
+              ? t('auth.twoStep.recoveryPrompt')
+              : t('auth.twoStep.prompt')
+            : mode === 'register'
+              ? inviteState === 'valid'
+                ? t('invite.welcome')
+                : status.hasUsers
+                  ? t('auth.createAccount')
+                  : t('auth.welcomeFirst')
+              : t('auth.signInPrompt')
   const canRegister = status.registrationOpen || inviteState === 'valid'
-  const forgotSent = mode === 'forgot' && notice !== null
+  // After "Forgot password?" and "Request an invitation": only the confirmation is left.
+  const forgotSent = (mode === 'forgot' || mode === 'request') && notice !== null
   const submitLabel =
     mode === 'register'
       ? t('auth.register')
       : mode === 'forgot'
         ? t('auth.forgot.send')
-        : mode === 'reset'
-          ? t('account.password.save')
-          : mode === 'twoStep'
-            ? t('auth.twoStep.verify')
-            : t('auth.signIn')
-  const showEmail = mode === 'login' || mode === 'register' || (mode === 'forgot' && !forgotSent)
+        : mode === 'request'
+          ? t('auth.request.send')
+          : mode === 'reset'
+            ? t('account.password.save')
+            : mode === 'twoStep'
+              ? t('auth.twoStep.verify')
+              : t('auth.signIn')
+  const showEmail =
+    mode === 'login' ||
+    mode === 'register' ||
+    ((mode === 'forgot' || mode === 'request') && !forgotSent)
   const showPassword =
     mode === 'login' || mode === 'register' || (mode === 'reset' && resetState !== 'invalid')
 
@@ -231,7 +259,7 @@ export function AuthScreen({ status, onSignedIn }: Props) {
             {t('auth.email')}
             <input
               // A new field per screen, so it takes the focus when the screen changes.
-              key={mode === 'forgot' ? 'forgot' : 'sign-in'}
+              key={mode === 'forgot' || mode === 'request' ? mode : 'sign-in'}
               type="email"
               autoComplete="email"
               value={email}
@@ -241,6 +269,29 @@ export function AuthScreen({ status, onSignedIn }: Props) {
               autoFocus
             />
           </label>
+        )}
+        {mode === 'request' && !forgotSent && (
+          <>
+            <label>
+              {t('auth.request.name')}
+              <input
+                type="text"
+                autoComplete="name"
+                maxLength={REQUEST_NAME_MAX}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('auth.request.message')}
+              <textarea
+                rows={4}
+                maxLength={REQUEST_MESSAGE_MAX}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </label>
+          </>
         )}
         {showPassword && (
           <label>
@@ -296,6 +347,11 @@ export function AuthScreen({ status, onSignedIn }: Props) {
             {t('auth.forgot')}
           </button>
         )}
+        {mode === 'login' && canRequestInvitation(status) && (
+          <button type="button" className="link" onClick={() => switchTo('request')}>
+            {t('auth.request')}
+          </button>
+        )}
         {mode === 'twoStep' && (
           <button
             type="button"
@@ -309,7 +365,7 @@ export function AuthScreen({ status, onSignedIn }: Props) {
             {useRecovery ? t('auth.twoStep.useApp') : t('auth.twoStep.useRecovery')}
           </button>
         )}
-        {(mode === 'forgot' || mode === 'twoStep') && (
+        {(mode === 'forgot' || mode === 'request' || mode === 'twoStep') && (
           <button type="button" className="link" onClick={() => switchTo('login')}>
             {t('auth.backToSignIn')}
           </button>

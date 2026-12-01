@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Requesting an invitation. On a server where only people with an invitation
+  can register, the sign-in screen can offer "Request an invitation": the
+  visitor gives an email address and, if they like, a name and a short
+  message. The server mails that to an address the administrator chose in
+  Settings → Administration → Registration; a reply goes to the requester.
+  The administrator then makes an invitation link as before and sends it
+  back. Off until an address is set; it also needs mail (`SMTP_HOST` and
+  `SMTP_FROM`). Never on a demo server.
+- Nothing about a request is stored: no list in the app, nothing in the
+  database. The answer on the sign-in screen is the same whether or not the
+  address already has an account. Limits per hour: 5 requests per client
+  address, 2 mails per requester address, 20 mails for the whole server.
+- No database migration: the address is kept with the registration mode.
+- Specification: `spec/api.md` §5.5 has the new endpoints
+  (`POST /api/auth/invitation-request`, `GET` and `PUT
+  /api/admin/invitation-request`) and the form, and `GET /api/auth/status`
+  has the new `invitationRequest`. The sync protocol is unchanged (4).
+
 ## 1.0.0-beta.4
 
 Undoing a repeating task no longer leaves two of them. A pre-release;

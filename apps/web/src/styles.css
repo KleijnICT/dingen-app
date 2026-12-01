@@ -242,6 +242,7 @@ textarea {
   max-width: 280px;
 }
 .card input,
+.card textarea,
 .row input {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
@@ -249,7 +250,12 @@ textarea {
   background: var(--bg);
   flex: 1;
 }
+.card textarea {
+  resize: vertical;
+  min-height: 5.5em;
+}
 .card input:focus,
+.card textarea:focus,
 .row input:focus {
   outline: var(--focus-ring);
   outline-offset: 1px;

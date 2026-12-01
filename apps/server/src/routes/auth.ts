@@ -2,6 +2,11 @@ import { CalendarDate } from '@dingen/core'
 import { type Context, Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
+import {
+  type InvitationRequestService,
+  REQUEST_MESSAGE_MAX,
+  REQUEST_NAME_MAX,
+} from '../auth/invitation-request.js'
 import { requireAuth, requireSession, SESSION_COOKIE } from '../auth/middleware.js'
 import type { PasswordResetService, ResetProblem } from '../auth/reset.js'
 import { AuthError } from '../auth/service.js'
@@ -28,6 +33,13 @@ export const Forgot = z.object({
   email: z.string().max(254),
   /** The app's language, for the mail; else the browser's Accept-Language. */
   language: z.string().max(35).optional(),
+})
+
+/** Asking for an invitation. Lengths are checked after trimming. */
+export const InvitationRequestBody = z.object({
+  email: z.string().trim().email().max(254),
+  name: z.string().trim().max(REQUEST_NAME_MAX).optional(),
+  message: z.string().trim().max(REQUEST_MESSAGE_MAX).optional(),
 })
 
 export const Reset = z.object({
@@ -110,6 +122,7 @@ export interface AuthRouteOptions {
   mail: MailService
   resets: PasswordResetService
   twoStep: TwoStepService
+  requests: InvitationRequestService
   /** DINGEN_PUBLIC_URL, for links in mail. */
   publicUrl?: string | null
 }
@@ -117,7 +130,7 @@ export interface AuthRouteOptions {
 export function authRoutes(options: AuthRouteOptions) {
   const app = new Hono<AppEnv>()
   const demo = options.demo ?? false
-  const { mail, resets, twoStep } = options
+  const { mail, resets, twoStep, requests } = options
   const publicUrl = options.publicUrl ?? null
 
   app.get('/status', (c) => {
@@ -128,6 +141,8 @@ export function authRoutes(options: AuthRouteOptions) {
       registration: auth.registrationMode(),
       // "Forgot password?" needs mail and the public address for the link in it.
       ...(mail.isConfigured() && publicUrl ? { passwordReset: true } : {}),
+      // "Request an invitation": invitation only, mail set up and an address chosen.
+      ...(requests.available() ? { invitationRequest: true } : {}),
       ...(demo ? { demo: true } : {}),
     })
   })
@@ -226,6 +241,18 @@ export function authRoutes(options: AuthRouteOptions) {
       base: publicUrl,
     })
     if (result === 'limited') return c.json({ error: 'too_many_attempts' }, 429)
+    return c.json({ ok: true })
+  })
+
+  // "Request an invitation": mails the request to the address the administrator chose.
+  app.post('/invitation-request', async (c) => {
+    if (!requests.available()) return c.json({ error: 'not_found' }, 404)
+    const parsed = InvitationRequestBody.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: 'invalid_body', issues: parsed.error.issues }, 400)
+    const result = await requests.request(parsed.data, { clientKey: clientKey(c) })
+    if (result === 'unavailable') return c.json({ error: 'not_found' }, 404)
+    if (result === 'limited') return c.json({ error: 'too_many_attempts' }, 429)
+    if (result === 'mail_failed') return c.json({ error: 'mail_failed' }, 502)
     return c.json({ ok: true })
   })
 

@@ -583,6 +583,18 @@ export const nl: Messages = {
   'auth.forgot.sent':
     'Als {email} bij een account hoort, is er een link onderweg. Die werkt één keer, een uur lang. Kijk ook in je spammap.',
   'auth.backToSignIn': 'Terug naar inloggen',
+  'auth.request': 'Vraag een uitnodiging aan',
+  'auth.request.intro':
+    'Op deze server kom je alleen met een uitnodiging. Vraag er een aan bij de beheerder; nodigt die je uit, dan krijg je een link per e-mail.',
+  'auth.request.name': 'Naam (optioneel)',
+  'auth.request.message': 'Bericht (optioneel)',
+  'auth.request.send': 'Verstuur verzoek',
+  'auth.request.sent':
+    'Je verzoek is onderweg naar de beheerder van deze server. Nodigt die je uit, dan krijg je een link op {email}.',
+  'auth.request.limited': 'Te veel verzoeken. Probeer het over een uur opnieuw.',
+  'auth.request.unavailable': 'Deze server neemt geen verzoeken om een uitnodiging aan.',
+  'auth.request.failed': 'Het verzoek kon niet worden verstuurd. Probeer het later opnieuw.',
+  'auth.request.invalid': 'Controleer het e-mailadres.',
   'auth.twoStep.prompt': 'Vul de code van 6 cijfers uit je authenticator-app in.',
   'auth.twoStep.code': 'Code',
   'auth.twoStep.recoveryPrompt': 'Vul een van je herstelcodes in. Elke code werkt één keer.',
@@ -666,6 +678,15 @@ export const nl: Messages = {
   'admin.registration.inviteHelp':
     'Alleen wie een uitnodigingslink van een beheerder heeft, kan een account maken.',
   'admin.registration.openHelp': 'Iedereen die deze server kan bereiken, kan een account maken.',
+  'admin.requests.label': 'Mail verzoeken om een uitnodiging naar',
+  'admin.requests.save': 'Opslaan',
+  'admin.requests.help':
+    'Staat hier een adres, dan biedt het inlogscherm ‘Vraag een uitnodiging aan’. Een verzoek wordt naar dit adres gemaild en niet op de server bewaard. Laat het leeg om dit uit te zetten.',
+  'admin.requests.on': 'Verzoeken worden gemaild naar {email}.',
+  'admin.requests.off': 'Het inlogscherm biedt ‘Vraag een uitnodiging aan’ niet meer.',
+  'admin.requests.noMail':
+    'E-mail is op deze server niet ingesteld, dus het inlogscherm biedt dit nog niet.',
+  'admin.requests.invalid': 'Dat is geen e-mailadres.',
   'admin.backups.title': 'Back-ups',
   'admin.backups.intro':
     'Dingen maakt elke nacht een back-up en vóór elke update. Download er een om ergens anders een kopie te bewaren.',

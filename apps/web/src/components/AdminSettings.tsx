@@ -12,7 +12,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { ApiError, api, errorText, type RegistrationMode, type User } from '../api.js'
 import { currentBase, withBase } from '../base.js'
-import { formatDate, type MessageKey, useT } from '../i18n/index.js'
+import { formatDate, getLocale, type MessageKey, useT } from '../i18n/index.js'
 import { resetLink as buildResetLink } from '../reset.js'
 import { EmptyState } from './EmptyState.js'
 import { InvitationSettings } from './InvitationSettings.js'
@@ -43,7 +43,7 @@ export function AdminSettings({ me }: { me: User }) {
   return (
     <div className="settings-form admin-tab">
       <Users me={me} onDeleted={() => setBackupsVersion((v) => v + 1)} />
-      <Registration />
+      <Registration mailConfigured={mail === undefined ? null : (mail?.configured ?? false)} />
       <Backups version={backupsVersion} />
       {mail && <Mail status={mail} me={me} />}
     </div>
@@ -375,7 +375,7 @@ function DeleteForm({
 
 const MODES: RegistrationMode[] = ['closed', 'invite', 'open']
 
-function Registration() {
+function Registration({ mailConfigured }: { mailConfigured: boolean | null }) {
   const t = useT()
   const [mode, setMode] = useState<RegistrationMode | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -418,8 +418,98 @@ function Registration() {
         </>
       )}
       {error && <p className="error">{error}</p>}
+      {mode === 'invite' && <InvitationRequests mailConfigured={mailConfigured} />}
       {mode === 'invite' && <InvitationSettings />}
     </section>
+  )
+}
+
+/**
+ * Where requests for an invitation go (the sign-in screen's "Request an
+ * invitation"). Empty is off. `mailConfigured` null: not known yet.
+ */
+function InvitationRequests({ mailConfigured }: { mailConfigured: boolean | null }) {
+  const t = useT()
+  const [saved, setSaved] = useState<string | null | undefined>(undefined)
+  const [address, setAddress] = useState('')
+  const [missing, setMissing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    api
+      .get<{ address: string | null }>('/api/admin/invitation-request')
+      .then((r) => {
+        if (!live) return
+        setSaved(r.address)
+        setAddress(r.address ?? '')
+      })
+      .catch((err) => {
+        if (!live) return
+        if (missingRoute(err)) setMissing(true)
+        else setError(errorText(err))
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const r = await api.put<{ address: string | null }>('/api/admin/invitation-request', {
+        address: address.trim() || null,
+        // The language of the mails about requests: the one this administrator uses.
+        language: getLocale(),
+      })
+      setSaved(r.address)
+      setAddress(r.address ?? '')
+      setNotice(r.address ? t('admin.requests.on', { email: r.address }) : t('admin.requests.off'))
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'invalid_body'
+          ? t('admin.requests.invalid')
+          : errorText(err),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (missing || (saved === undefined && !error)) return null
+  const changed = address.trim() !== (saved ?? '')
+
+  return (
+    <form className="settings-form admin-requests" onSubmit={save}>
+      <label className="settings-field">
+        <span>{t('admin.requests.label')}</span>
+        <input
+          type="email"
+          autoComplete="off"
+          maxLength={254}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+      </label>
+      <p className="muted">{t('admin.requests.help')}</p>
+      {mailConfigured === false && <p className="muted">{t('admin.requests.noMail')}</p>}
+      <div>
+        <button type="submit" className="button-secondary" disabled={busy || !changed}>
+          {t('admin.requests.save')}
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {notice && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
+    </form>
   )
 }
 

@@ -157,7 +157,11 @@ server in **Settings → Administration**:
   its value from before the update. With invitations, create a link, copy it
   and send it to the person you mean. A link works once and expires after 14
   days; open links can be withdrawn. The very first account never needs an
-  invitation.
+  invitation. With an address under "Email invitation requests to", the
+  sign-in screen offers **Request an invitation**: the visitor's email
+  address, name and message are mailed to that address (a reply goes to
+  them) and are not kept on the server. This needs mail (see
+  [Mail](#mail-smtp)); leave the address empty to turn it off.
 - **Backups**: the backups in `/data/backups` with date, kind and size;
   make one now, download one, or restore one (see [Restoring](#restoring)).
 - **Email**: whether mail is set up and from which address, and a test mail

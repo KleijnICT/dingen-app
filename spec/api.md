@@ -747,7 +747,8 @@ To show the newest lines after a sync, a client asks the first page again.
 `GET /api/auth/status` (auth: none) is in protocol.md §10.5. It tells a
 sign-in screen what to offer: register (`registrationOpen`, or
 `registration` `"invite"` with an invitation), "forgot password"
-(`passwordReset`) and demo accounts (`demo`).
+(`passwordReset`), "request an invitation" (`invitationRequest`, §5.5) and
+demo accounts (`demo`).
 
 #### `POST /api/auth/register`
 
@@ -940,6 +941,95 @@ here, and the invitation. The link to hand out is `<server>/?invite=<token>`.
 Auth: admin, session. Withdraws an invitation that is not used yet.
 **200** `{"ok": true}` (also when it was withdrawn or expired already); 404
 `not_found`; 409 `already_used`.
+
+#### Requesting an invitation
+
+Someone without an invitation can ask the administrator for one from the
+sign-in screen. The server mails the request to an address the
+administrator chose and keeps nothing of it: there is no list of requests.
+The administrator answers by making an invitation (above) and sending the
+link back by hand.
+
+**When a client offers it.** Only when `GET /api/auth/status` has
+`invitationRequest: true` (protocol.md §10.5). The server sets it when all
+of these hold: registration is `invite`, the server has at least one
+account, outgoing mail is configured (`SMTP_HOST` and `SMTP_FROM`), an
+address is set (below), and it is not a demo server. The address itself is
+never sent to a client that is not an administrator. Offer it on the
+sign-in screen as "Request an invitation" (Dutch: "Vraag een uitnodiging
+aan"), next to "Forgot password?".
+
+**The form.** Three fields and one button, "Send request":
+
+| Field     | Label              | Rules                                                                                             |
+| --------- | ------------------ | ------------------------------------------------------------------------------------------------- |
+| `email`   | Email address      | Required. A valid address, at most 254 characters; it must be a bare address (`cas@example.com`). |
+| `name`    | Name (optional)    | At most 100 characters. One line.                                                                 |
+| `message` | Message (optional) | At most 500 characters. Several lines allowed.                                                    |
+
+The server trims all three before it checks the lengths. A client sends the
+fields trimmed and leaves out `name` and `message` when they are empty.
+
+#### `POST /api/auth/invitation-request`
+
+Auth: none.
+
+```json
+{
+  "email": "cas@example.com",
+  "name": "Cas de Vries",
+  "message": "I am your neighbour."
+}
+```
+
+**Response 200** `{"ok": true}`, sent after the mail server accepted the
+mail. The answer is the same whether or not the address already has an
+account, and also when no mail was sent because this address asked more
+than 2 times within an hour. After it a client replaces the form with one
+confirmation that promises nothing, for example "Your request is on its way
+to the administrator of this server. If they invite you, you get a link at
+cas@example.com.", and a way back to signing in.
+
+| Status | Body                                      | When                                                                                                                                 |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 404    | `{"error":"not_found"}`                   | The server does not take requests (`invitationRequest` is not true). Checked first.                                                  |
+| 400    | `{"error":"invalid_body","issues":[...]}` | Body invalid.                                                                                                                        |
+| 429    | `{"error":"too_many_attempts"}`           | More than 5 requests from this client address within an hour (protocol.md §10.2), or more than 20 mails from the whole server.       |
+| 502    | `{"error":"mail_failed"}`                 | The mail server refused the mail. The attempt does not count towards the limits of the address and the server; trying again is fine. |
+
+The limits are kept in memory and start again when the server restarts.
+
+**The mail.** Plain text, to the address the administrator chose, from
+`SMTP_FROM`, with `Reply-To` the requester's address. Subject
+`Invitation request for Dingen: <email>`. The text gives the address, the
+name when there is one, a line saying so when the address already has an
+account on this server, the message with every line quoted (`> `), where
+to make an invitation, and `<DINGEN_PUBLIC_URL>/account` when the public
+address is set. In `name` every run of whitespace and control characters
+becomes one space; in `message` line breaks stay, other control characters
+are removed and more than one blank line in a row becomes one. The mail is
+English or Dutch: the language the administrator used when they saved the
+address.
+
+#### `GET /api/admin/invitation-request` and `PUT /api/admin/invitation-request`
+
+Auth: admin. The address requests are mailed to. `GET`:
+`{ "address": "invites@example.com" }`, or `{ "address": null }` when none
+is set (the feature is then off). `PUT`:
+
+```json
+{ "address": "invites@example.com", "language": "nl" }
+```
+
+`address`: a valid bare address of at most 254 characters, trimmed; `null`
+or `""` clears it. `language`, at most 35 characters, is the language of
+the mails about requests, read as in `POST /api/auth/forgot` (§5.2);
+without it the `Accept-Language` header decides. **200**
+`{ "address": "invites@example.com" }` (or `null`); 400 `invalid_body`
+with `issues`. The address is stored in the database with the registration
+mode and is part of a back-up. It may be set in any registration mode and
+without mail; it only has effect when the conditions above hold. Show the
+field with the invitations, when the mode is `invite`.
 
 ### 5.6 Users
 
@@ -1281,7 +1371,7 @@ The codes of signing in and sync are in protocol.md §7 and §10.
 | `invite_revoked`       | 403, 410 | register (403), invite check (410)                                         |
 | `invite_used`          | 403, 410 | register (403), invite check (410)                                         |
 | `last_admin`           | 409      | change user                                                                |
-| `mail_failed`          | 502      | test mail                                                                  |
+| `mail_failed`          | 502      | test mail, request an invitation                                           |
 | `mail_not_configured`  | 404, 409 | forgot password (404), test mail (409)                                     |
 | `not_blocked`          | 409      | delete user                                                                |
 | `not_found`            | 404      | unknown path or id, §1.3                                                   |
@@ -1297,7 +1387,7 @@ The codes of signing in and sync are in protocol.md §7 and §10.
 | `shared_space`         | 409      | delete user                                                                |
 | `space_access`         | 403      | import                                                                     |
 | `too_large`            | 413      | import                                                                     |
-| `too_many_attempts`    | 429      | password, two-step enable and disable, forgot password                     |
+| `too_many_attempts`    | 429      | password, two-step enable and disable, forgot password, request invitation |
 | `totp_already_enabled` | 409      | two-step setup and enable                                                  |
 | `totp_not_started`     | 400      | two-step enable                                                            |
 | `unauthorized`         | 401      | any, §1.2                                                                  |
