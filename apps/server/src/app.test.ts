@@ -130,6 +130,7 @@ describe('errors', () => {
           accept: 'application/json, text/event-stream',
           authorization: `Bearer ${token}`,
           'mcp-protocol-version': '2099-01-01',
+          'user-agent': 'voorbeeld-client/1.2.3',
         },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
       })
@@ -141,6 +142,9 @@ describe('errors', () => {
       expect(warn).toHaveBeenCalledTimes(1)
       const [line] = warn.mock.calls[0] as [unknown]
       expect(line).toMatch(/^400 POST \/mcp: Bad Request: Unsupported protocol version/)
+      expect(line).toMatch(
+        / \[mcp-protocol-version="2099-01-01" user-agent="voorbeeld-client\/1\.2\.3"\]$/,
+      )
       expect(String(line)).not.toContain('\n')
     } finally {
       warn.mockRestore()
@@ -174,6 +178,40 @@ describe('errors', () => {
     } finally {
       warn.mockRestore()
       error.mockRestore()
+    }
+  })
+
+  it('logs what the client sent as one line: no line ends, no quotes, cut off', async () => {
+    const probe = new Hono()
+    probe.get('/nee', () => {
+      throw new HTTPException(400, { message: 'nee' })
+    })
+    probe.onError(handleError)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      // A Request refuses a real line end in a header, so the handler gets the headers directly.
+      const sent: Record<string, string> = {
+        'mcp-protocol-version': `2026-07-28\r\n500 GET /nep: vals" x="\\\u0007\u2028${'a'.repeat(100)}`,
+        'user-agent': `kwaad\n${'b'.repeat(300)}`,
+      }
+      const res = await handleError(new HTTPException(400, { message: 'nee' }), {
+        req: { method: 'GET', path: '/nee', header: (name: string) => sent[name] },
+      } as never)
+      expect(res.status).toBe(400)
+      const [line] = warn.mock.calls[0] as [string]
+      expect(line).not.toMatch(/[^\x20-\x7e…]/)
+      expect(line.match(/"/g)).toHaveLength(4)
+      expect(line).not.toContain('\\')
+      expect(line).toBe(
+        `400 GET /nee: nee [mcp-protocol-version="${'2026-07-28 500 GET /nep: vals x= aaaaaaaaaaaaaaa'.slice(0, 40)}…" user-agent="${`kwaad ${'b'.repeat(300)}`.slice(0, 120)}…"]`,
+      )
+
+      // Without those headers the line ends at the message.
+      warn.mockClear()
+      await probe.request('/nee')
+      expect(warn).toHaveBeenCalledWith('400 GET /nee: nee')
+    } finally {
+      warn.mockRestore()
     }
   })
 })

@@ -26,7 +26,9 @@
   not know now gets the answer it should, 400 with the JSON-RPC error
   "Unsupported protocol version" and the list of supported versions. It got
   500 `internal` before, and the server log got a stack trace for every such
-  request; now it is one line with the status, the path and the message. The
+  request; now it is one line with the status, the path, the message and
+  the `mcp-protocol-version` and `user-agent` the client sent (cut off, and
+  without line ends), so the log shows which client and version it was. The
   same goes for every other refusal of the MCP transport (a missing or wrong
   `Accept` or `Content-Type`, for example). A real fault in the server still
   gives 500 and the stack in the log. The server supports the MCP protocol
