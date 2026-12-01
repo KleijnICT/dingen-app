@@ -49,6 +49,10 @@ no longer read. The sync protocol is unchanged (4), so apps from
 - A request that fails because the mail server refused the mail still counts
   towards the limit of the client address; it does not count towards the
   other two.
+- The limits remember a client address and a requester's address in memory
+  only, and the server now forgets each of them by itself at most 61 minutes
+  after its last counted request. Before, an address stayed until the same
+  one came back, the server restarted or more than 10,000 were held.
 - MCP over `/mcp`: a request with an `mcp-protocol-version` the server does
   not know now gets the answer it should, 400 with the JSON-RPC error
   "Unsupported protocol version" and the list of supported versions. It got

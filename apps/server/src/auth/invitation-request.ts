@@ -19,6 +19,14 @@ export const REQUEST_PER_CLIENT = 5
 export const REQUEST_PER_ADDRESS = 2
 export const REQUEST_GLOBAL = 20
 const WINDOW_MS = 60 * 60 * 1000
+/**
+ * How long after a key's last request has left the hour the server may still
+ * hold it. Together with the hour this is the longest a client address or a
+ * requester's address stays in memory: 61 minutes after the request.
+ */
+export const REQUEST_PURGE_SLACK_MS = 60 * 1000
+/** The longest a limiter key is kept after a request: the hour plus the slack. */
+export const REQUEST_KEPT_MS = WINDOW_MS + REQUEST_PURGE_SLACK_MS
 
 export const REQUEST_NAME_MAX = 100
 export const REQUEST_MESSAGE_MAX = 500
@@ -79,10 +87,18 @@ export interface InvitationRequest {
 
 export type RequestResult = 'ok' | 'limited' | 'unavailable' | 'mail_failed'
 
+/**
+ * The limits count in memory only, under the client address and the
+ * requester's address (lowercase). A key is dropped once its last request is
+ * an hour old: a timer that does not keep the process alive purges at most
+ * `REQUEST_PURGE_SLACK_MS` after that, also when no further request comes.
+ * A restart empties everything.
+ */
 export class InvitationRequestService {
   private readonly perClient = new Map<string, number[]>()
   private readonly perAddress = new Map<string, number[]>()
   private readonly all = new Map<string, number[]>()
+  private purgeTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly db: Db,
@@ -121,9 +137,71 @@ export class InvitationRequestService {
     const to = readRequestAddress(this.db)
     if (!to || !this.available()) return 'unavailable'
     const now = options.now ?? new Date()
+    try {
+      return await this.counted(input, to, options.clientKey, now)
+    } finally {
+      this.schedulePurge()
+    }
+  }
+
+  /** The number of keys (client addresses, requester addresses) held right now. */
+  heldKeys(): number {
+    return this.perClient.size + this.perAddress.size + this.all.size
+  }
+
+  /** Drops every request older than an hour, and every key that has none left. */
+  purge(now: Date = new Date()): void {
+    const t = now.getTime()
+    for (const store of this.stores()) {
+      for (const [key, times] of store) {
+        const recent = times.filter((at) => t - at < WINDOW_MS)
+        if (recent.length === 0) store.delete(key)
+        else if (recent.length !== times.length) store.set(key, recent)
+      }
+    }
+  }
+
+  /** Stops the purge timer and forgets every key (for a server that shuts down). */
+  close(): void {
+    if (this.purgeTimer) clearTimeout(this.purgeTimer)
+    this.purgeTimer = null
+    for (const store of this.stores()) store.clear()
+  }
+
+  private stores(): Map<string, number[]>[] {
+    return [this.perClient, this.perAddress, this.all]
+  }
+
+  /**
+   * One timer at a time: it fires when the oldest request held is an hour and
+   * the slack old, purges, and is set again while anything is left. `unref`,
+   * so it never keeps the process running.
+   */
+  private schedulePurge(): void {
+    if (this.purgeTimer) return
+    let oldest = Number.POSITIVE_INFINITY
+    for (const store of this.stores()) {
+      for (const times of store.values()) for (const at of times) oldest = Math.min(oldest, at)
+    }
+    if (oldest === Number.POSITIVE_INFINITY) return
+    const delay = Math.min(REQUEST_KEPT_MS, Math.max(0, oldest + REQUEST_KEPT_MS - Date.now()))
+    this.purgeTimer = setTimeout(() => {
+      this.purgeTimer = null
+      this.purge()
+      this.schedulePurge()
+    }, delay)
+    this.purgeTimer.unref?.()
+  }
+
+  private async counted(
+    input: InvitationRequest,
+    to: string,
+    clientKey: string,
+    now: Date,
+  ): Promise<RequestResult> {
     const email = input.email.trim()
     const key = email.toLowerCase()
-    if (!this.allow(this.perClient, options.clientKey, REQUEST_PER_CLIENT, now)) return 'limited'
+    if (!this.allow(this.perClient, clientKey, REQUEST_PER_CLIENT, now)) return 'limited'
     if (!this.allow(this.perAddress, key, REQUEST_PER_ADDRESS, now)) return 'ok'
     if (!this.allow(this.all, 'all', REQUEST_GLOBAL, now)) {
       this.giveBack(this.perAddress, key, now)
@@ -171,5 +249,6 @@ export class InvitationRequestService {
     const times = store.get(key)
     const at = times?.lastIndexOf(now.getTime()) ?? -1
     if (times && at >= 0) times.splice(at, 1)
+    if (times?.length === 0) store.delete(key)
   }
 }

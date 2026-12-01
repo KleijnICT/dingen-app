@@ -1004,6 +1004,14 @@ towards the limit of the client address, and so does a request for which no
 mail was sent. A request refused with 429 is not counted again. The limits
 are kept in memory and start again when the server restarts.
 
+What the limits remember is the client address and the requester's address
+(in lower case), each with the times of its counted requests, in memory
+only. The server drops an address by itself at most 61 minutes after its
+last counted request (the hour, plus up to a minute for the clean-up), also
+when no further request comes; a refused request does not extend that. An
+address for which the mail failed is not kept at all, only the client
+address of that attempt.
+
 **The mail.** Plain text, to the address the administrator chose, from
 `SMTP_FROM`, with `Reply-To` the requester's address. Subject
 `Invitation request for Dingen: <email>`. The text gives the address, the
