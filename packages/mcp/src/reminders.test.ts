@@ -26,15 +26,17 @@ beforeAll(async () => {
 // --- herinneringen ---
 // `evening` and `time` are the fields from before dayparts (plan 25): converted.
 describe('time and reminder', () => {
-  it('a time becomes its daypart and a reminder at that time', async () => {
+  it('a time becomes a reminder at that time, and the evening from 18:00', async () => {
     const task = await call('create_task', {
       title: 'Bel de huisarts',
       when: 'tomorrow',
       time: '08:00',
     })
     expect(task.time).toBeUndefined()
-    expect(task.daypart).toBe('morning')
+    expect(task.daypart).toBeUndefined()
     expect(task.reminder).toBe('2026-11-10 08:00')
+    const late = await call('create_task', { title: 'Film', when: 'tomorrow', time: '20:15' })
+    expect([late.daypart, late.reminder]).toEqual(['evening', '2026-11-10 20:15'])
   })
 
   it('takes a reminder on an earlier day, or none', async () => {
@@ -51,7 +53,7 @@ describe('time and reminder', () => {
       time: '12:30',
       reminder: null,
     })
-    expect(quiet.daypart).toBe('afternoon')
+    expect(quiet.daypart).toBeUndefined()
     expect(quiet.reminder).toBeUndefined()
   })
 
@@ -86,16 +88,16 @@ describe('time and reminder', () => {
     const off = await call('update_task', { id: task.id, reminder: null })
     expect(off.reminder).toBeUndefined()
     const again = await call('update_task', { id: task.id, time: '09:00', reminder: '09:00' })
-    expect([again.daypart, again.reminder]).toEqual(['morning', '2026-11-13 09:00'])
+    expect([again.daypart, again.reminder]).toEqual([undefined, '2026-11-13 09:00'])
     const cleared = await call('update_task', { id: task.id, when: 'someday' })
     expect([cleared.daypart, cleared.reminder]).toEqual([undefined, undefined])
   })
 
-  it('a repeating task keeps daypart and reminder for the next occurrence', async () => {
+  it('a repeating task keeps the evening and the reminder for the next occurrence', async () => {
     const task = await call('create_task', {
       title: 'Medicijnen',
       when: 'today',
-      time: '08:00',
+      time: '21:00',
       repeat: { unit: 'day' },
     })
     await call('complete_task', { id: task.id })
@@ -103,22 +105,40 @@ describe('time and reminder', () => {
     const next = upcoming.find((t: { title: string }) => t.title === 'Medicijnen')
     expect(next).toMatchObject({
       when: '2026-11-10',
-      daypart: 'morning',
-      reminder: '2026-11-10 08:00',
+      daypart: 'evening',
+      reminder: '2026-11-10 21:00',
     })
   })
 })
 
 describe('daypart and duration', () => {
-  it('create_task takes a daypart and a duration', async () => {
+  it('create_task takes the evening and a duration', async () => {
     const task = await call('create_task', {
       title: 'Offerte nalezen',
       when: 'tomorrow',
-      daypart: 'afternoon',
+      daypart: 'evening',
       duration: 45,
     })
-    expect(task).toMatchObject({ when: '2026-11-10', daypart: 'afternoon', duration: 45 })
+    expect(task).toMatchObject({ when: '2026-11-10', daypart: 'evening', duration: 45 })
     expect(task.reminder).toBeUndefined()
+  })
+
+  it('still accepts morning and afternoon from old callers, stored as none', async () => {
+    const task = await call('create_task', {
+      title: 'Offerte versturen',
+      when: 'tomorrow',
+      daypart: 'afternoon',
+    })
+    expect(task.daypart).toBeUndefined()
+    const evening = await call('update_task', { id: task.id, daypart: 'evening' })
+    expect(evening.daypart).toBe('evening')
+    // On update a morning takes the evening off, like null.
+    const morning = await call('update_task', { id: task.id, daypart: 'morning' })
+    expect(morning.daypart).toBeUndefined()
+    const today = await call('list_tasks', { list: 'upcoming' })
+    expect(
+      today.find((t: { title: string }) => t.title === 'Offerte versturen').daypart,
+    ).toBeUndefined()
   })
 
   it('update_task changes and clears them', async () => {
@@ -133,11 +153,11 @@ describe('daypart and duration', () => {
     const task = await call('create_task', {
       title: 'Hardlopen',
       when: 'today',
-      daypart: 'morning',
+      daypart: null,
       evening: true,
       time: '20:00',
     })
-    expect([task.daypart, task.reminder]).toEqual(['morning', '2026-11-09 20:00'])
+    expect([task.daypart, task.reminder]).toEqual([undefined, '2026-11-09 20:00'])
   })
 
   it('a daypart needs a date, a duration does not', async () => {
@@ -155,7 +175,7 @@ describe('daypart and duration', () => {
     const task = await call('create_task', {
       title: 'Fiets maken',
       when: 'today',
-      daypart: 'afternoon',
+      daypart: 'evening',
       duration: 60,
     })
     const moved = await call('update_task', { id: task.id, when: 'anytime' })

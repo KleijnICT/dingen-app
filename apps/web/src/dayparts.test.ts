@@ -1,11 +1,10 @@
-import type { CalendarEvent, Daypart, Task } from '@dingen/core'
+import type { Daypart, Task } from '@dingen/core'
 import { describe, expect, it } from 'vitest'
 import {
   durationText,
-  eventsByDaypart,
   nextWeek,
-  showsDaypart,
-  tasksByDaypart,
+  showsEvening,
+  todaySections,
   totalText,
   whenFields,
   whenOptions,
@@ -31,136 +30,106 @@ describe('whenOptions', () => {
   const keys = (opts: ReturnType<typeof whenOptions>) => opts.map((o) => o.key)
   const active = (opts: ReturnType<typeof whenOptions>) =>
     opts.filter((o) => o.active).map((o) => o.key)
+  const on = (date: string) => ({ kind: 'date', date }) as const
 
-  it('offers Inbox, Today, Tomorrow, Next week, Anytime and Someday', () => {
+  it('offers Inbox, Today, This Evening, Tomorrow, Next week, Anytime and Someday', () => {
     const opts = whenOptions({ kind: 'inbox' }, MONDAY)
-    expect(keys(opts)).toEqual(['inbox', 'today', 'tomorrow', 'nextWeek', 'anytime', 'someday'])
-    expect(opts.find((o) => o.key === 'nextWeek')?.when).toEqual({
-      kind: 'date',
-      date: '2026-11-23',
-    })
+    expect(keys(opts)).toEqual([
+      'inbox',
+      'today',
+      'evening',
+      'tomorrow',
+      'nextWeek',
+      'anytime',
+      'someday',
+    ])
+    expect(opts.find((o) => o.key === 'nextWeek')?.when).toEqual(on('2026-11-23'))
     expect(active(opts)).toEqual(['inbox'])
   })
 
-  it('has no Inbox for a project and always closes there', () => {
+  it('makes Today and This Evening two choices for the same day', () => {
+    const opts = whenOptions({ kind: 'inbox' }, MONDAY)
+    const today = opts.find((o) => o.key === 'today')
+    const evening = opts.find((o) => o.key === 'evening')
+    expect(today).toMatchObject({ when: on(MONDAY), daypart: null, close: true })
+    expect(evening).toMatchObject({ when: on(MONDAY), daypart: 'evening', close: true })
+  })
+
+  it('has no Inbox and no evening for a project and always closes there', () => {
     const opts = whenOptions({ kind: 'anytime' }, MONDAY, true)
-    expect(keys(opts)).not.toContain('inbox')
+    expect(keys(opts)).toEqual(['today', 'tomorrow', 'nextWeek', 'anytime', 'someday'])
     expect(opts.every((o) => o.close)).toBe(true)
   })
 
-  it('keeps the picker open after a date, so a daypart can follow', () => {
+  it('keeps the picker open after a later date, so Evening can follow', () => {
     const opts = whenOptions({ kind: 'anytime' }, MONDAY)
-    expect(opts.filter((o) => !o.close).map((o) => o.key)).toEqual([
-      'today',
-      'tomorrow',
-      'nextWeek',
-    ])
+    expect(opts.filter((o) => !o.close).map((o) => o.key)).toEqual(['tomorrow', 'nextWeek'])
+    // A later date keeps the task's own evening.
+    expect(opts.find((o) => o.key === 'tomorrow')?.daypart).toBeUndefined()
   })
 
   it('marks the current date', () => {
-    expect(active(whenOptions({ kind: 'date', date: '2026-11-10' }, MONDAY))).toEqual(['today'])
-    expect(active(whenOptions({ kind: 'date', date: '2026-11-17' }, MONDAY))).toEqual(['tomorrow'])
-    expect(active(whenOptions({ kind: 'date', date: '2026-11-23' }, MONDAY))).toEqual(['nextWeek'])
-    expect(active(whenOptions({ kind: 'date', date: '2026-11-25' }, MONDAY))).toEqual([])
+    expect(active(whenOptions(on('2026-11-10'), MONDAY))).toEqual(['today'])
+    expect(active(whenOptions(on('2026-11-17'), MONDAY))).toEqual(['tomorrow'])
+    expect(active(whenOptions(on('2026-11-23'), MONDAY))).toEqual(['nextWeek'])
+    expect(active(whenOptions(on('2026-11-25'), MONDAY))).toEqual([])
     // On a Sunday tomorrow is next week.
-    expect(active(whenOptions({ kind: 'date', date: '2026-11-23' }, '2026-11-22'))).toEqual([
-      'tomorrow',
-      'nextWeek',
-    ])
+    expect(active(whenOptions(on('2026-11-23'), '2026-11-22'))).toEqual(['tomorrow', 'nextWeek'])
+  })
+
+  it('marks This Evening for an evening task of today, and Today for the rest', () => {
+    expect(active(whenOptions(on(MONDAY), MONDAY, false, 'evening'))).toEqual(['evening'])
+    expect(active(whenOptions(on('2026-11-10'), MONDAY, false, 'evening'))).toEqual(['evening'])
+    expect(active(whenOptions(on(MONDAY), MONDAY, false, null))).toEqual(['today'])
+    // A stored morning or afternoon reads as none.
+    expect(active(whenOptions(on(MONDAY), MONDAY, false, 'morning'))).toEqual(['today'])
+    expect(active(whenOptions(on(MONDAY), MONDAY, false, 'afternoon'))).toEqual(['today'])
+    // An evening later this week is not This Evening.
+    expect(active(whenOptions(on('2026-11-17'), MONDAY, false, 'evening'))).toEqual(['tomorrow'])
   })
 })
 
 describe('whenFields', () => {
-  it('keeps the daypart with a date and clears it without one', () => {
-    expect(whenFields({ kind: 'date', date: MONDAY }, 'afternoon')).toEqual({
+  it('keeps the evening with a date and clears it without one', () => {
+    expect(whenFields({ kind: 'date', date: MONDAY }, 'evening')).toEqual({
       when: { kind: 'date', date: MONDAY },
-      daypart: 'afternoon',
+      daypart: 'evening',
     })
     expect(whenFields({ kind: 'someday' }, 'evening')).toEqual({
       when: { kind: 'someday' },
       daypart: null,
     })
   })
+
+  it('never writes a morning or afternoon', () => {
+    expect(whenFields({ kind: 'date', date: MONDAY }, 'afternoon')).toEqual({
+      when: { kind: 'date', date: MONDAY },
+      daypart: null,
+    })
+    expect(whenFields({ kind: 'date', date: MONDAY }, 'morning').daypart).toBeNull()
+  })
 })
 
-describe('tasksByDaypart', () => {
-  it('groups in the given order', () => {
+describe('todaySections', () => {
+  it('has the tasks of the day and This Evening, in the given order', () => {
     const t = (id: string, daypart: Daypart | null) => ({ id, daypart })
-    const groups = tasksByDaypart([
+    const sections = todaySections([
       t('a', 'evening'),
       t('b', null),
       t('c', 'morning'),
       t('d', 'evening'),
+      t('e', 'afternoon'),
     ])
-    expect(groups.none.map((x) => x.id)).toEqual(['b'])
-    expect(groups.morning.map((x) => x.id)).toEqual(['c'])
-    expect(groups.afternoon).toEqual([])
-    expect(groups.evening.map((x) => x.id)).toEqual(['a', 'd'])
+    expect(sections.day.map((x) => x.id)).toEqual(['b', 'c', 'e'])
+    expect(sections.evening.map((x) => x.id)).toEqual(['a', 'd'])
   })
 })
 
-function event(
-  id: string,
-  startTime: string | null,
-  startDate = MONDAY,
-  endDate = startDate,
-): CalendarEvent {
-  return {
-    id,
-    calendarId: 'cal',
-    title: id,
-    location: null,
-    allDay: startTime === null,
-    startDate,
-    endDate,
-    startTime,
-    endTime: startTime,
-    start: `${startDate}T00:00:00.000Z`,
-    end: `${endDate}T00:00:00.000Z`,
-  }
-}
-
-describe('eventsByDaypart', () => {
-  it('puts an event under the daypart of its start time', () => {
-    const groups = eventsByDaypart(
-      [
-        event('dinner', '18:00'),
-        event('standup', '09:30'),
-        event('lunch', '12:00'),
-        event('early', '07:00'),
-        event('late-morning', '11:59'),
-        event('holiday', null),
-      ],
-      MONDAY,
-    )
-    expect(groups.none.map((e) => e.id)).toEqual(['holiday'])
-    expect(groups.morning.map((e) => e.id)).toEqual(['early', 'standup', 'late-morning'])
-    expect(groups.afternoon.map((e) => e.id)).toEqual(['lunch'])
-    expect(groups.evening.map((e) => e.id)).toEqual(['dinner'])
-  })
-
-  it('keeps events that started earlier at the top and skips other days', () => {
-    const groups = eventsByDaypart(
-      [
-        event('trip', '20:00', '2026-11-15', '2026-11-17'),
-        event('ends-today', '20:00', '2026-11-15', MONDAY),
-        event('starts-today', '20:00', MONDAY, '2026-11-17'),
-        event('tomorrow', '10:00', '2026-11-17'),
-      ],
-      MONDAY,
-    )
-    expect(groups.none.map((e) => e.id).sort()).toEqual(['ends-today', 'trip'])
-    expect(groups.evening.map((e) => e.id)).toEqual(['starts-today'])
-    expect(groups.morning).toEqual([])
-  })
-})
-
-describe('showsDaypart', () => {
-  it('shows a heading with tasks or events, or while dragging', () => {
-    expect(showsDaypart(0, 0, false)).toBe(false)
-    expect(showsDaypart(1, 0, false)).toBe(true)
-    expect(showsDaypart(0, 2, false)).toBe(true)
-    expect(showsDaypart(0, 0, true)).toBe(true)
+describe('showsEvening', () => {
+  it('shows This Evening with tasks, or while dragging', () => {
+    expect(showsEvening(0, false)).toBe(false)
+    expect(showsEvening(1, false)).toBe(true)
+    expect(showsEvening(0, true)).toBe(true)
   })
 })
 

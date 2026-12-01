@@ -733,7 +733,7 @@ a project to a shared space.
         "headingId": null,
         "areaId": "01M83XJJ0G4S8TKF60KNS2ZCFX",
         "when": { "kind": "date", "date": "2026-11-24" },
-        "daypart": "morning",
+        "daypart": "evening",
         "duration": 30,
         "reminder": null,
         "deadline": null,

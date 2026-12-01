@@ -197,7 +197,7 @@ describe('mcp', () => {
       notes: 'Offertes vergelijken',
       project: 'Website',
       when: '2026-11-12',
-      daypart: 'morning',
+      daypart: 'evening',
       deadline: '2026-12-01',
       tags: ['waiting'],
       checklist: ['Opmeten', 'Kiezen', 'Bestellen'],

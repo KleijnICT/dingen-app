@@ -8,7 +8,7 @@ built-in MCP server.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/today-dark.webp">
-  <img src=".github/screenshots/today-light.webp" alt="Today in Dingen: the tasks for the day grouped into morning, afternoon and evening, with the sidebar of lists, areas and projects" width="1100">
+  <img src=".github/screenshots/today-light.webp" alt="Today in Dingen: the tasks for the day, with the sidebar of lists, areas and projects" width="1100">
 </picture>
 
 > **Status: beta (1.0.0-beta.4).** Dingen is used daily by its author and is
@@ -19,14 +19,15 @@ built-in MCP server.
 
 ## Features
 
-- **Structure:** Inbox, Today (grouped into morning, afternoon and evening),
+- **Structure:** Inbox, Today (the day's calendar events, the tasks of the
+  day and This Evening),
   Upcoming, Anytime, Someday, Logbook; areas, projects, headings and nested
   tags.
 - **Logbook as activity:** everything that was added, completed, changed or
   deleted, by you or by an agent, newest first and per day; filter on kind,
   who and period. "Completed" keeps the list of completed items.
-- **Dates:** a "when" date for planning and a separate deadline; a daypart
-  (morning, afternoon, evening) and an estimated duration.
+- **Dates:** a "when" date for planning and a separate deadline; This Evening
+  for the evening, and an estimated duration.
 - **Reminders:** a notification at an exact time, on the task's date or an
   earlier day, on every device where you turn them on (web push).
 - **Repeating tasks:** on a schedule or after completion, with weekdays, end
@@ -329,8 +330,9 @@ the same id, owned by you, so importing again finds it. Otherwise an item goes
 to the space of its project, area, heading or task when you may edit there,
 else to your personal space; files of version 1 (no spaces) are placed that
 way too. Tasks in files of version 1 and 2 have `evening` and `time` instead of
-a daypart; they are converted as on the update to dayparts (a time becomes its
-daypart, plus a reminder at that time when the task had none). Tags with the same name in one space become one tag. The answer is
+a daypart; they are converted as on the update to dayparts (`evening` or a time from
+18:00 becomes the evening daypart, and a time a reminder at that time when
+the task had none). Tags with the same name in one space become one tag. The answer is
 `{ mode, counts: { <type>: { created, updated, unchanged, skipped } }, total, seq }`.
 
 ## Connecting Claude (MCP)
@@ -643,8 +645,8 @@ field and never shows up in `data`):
   sight (drop them). Apply both after `changes`. Moving between two of your
   spaces is an arrival only.
 
-A task has `daypart` (`morning`, `afternoon`, `evening` or null; only with a
-date) and `duration` (minutes, 1 to 1440, or null).
+A task has `daypart` (`evening` or null; only with a date; a `morning` or
+`afternoon` from an older app reads as null and is never written) and `duration` (minutes, 1 to 1440, or null).
 
 ### Compatibility
 

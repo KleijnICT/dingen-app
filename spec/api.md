@@ -317,9 +317,10 @@ counts when it starts inside the range). Cancelled events
 given once.
 
 How a client shows an event on a day (all-day, single, first, middle or
-last day of a multi-day event) and where it goes in Today's dayparts is
-fixed by the conformance suite `today` (`eventSpan`, `eventsOnDay`,
-`eventsByDaypart`).
+last day of a multi-day event) and in which order the events of a day
+stand is fixed by the conformance suite `today` (`eventSpan`,
+`eventsOnDay`). In Today and in Upcoming the events of a day stand together
+above the tasks (entities.md §6.2).
 
 **Fetching and freshness.** The server keeps each feed in memory for
 **15 minutes** after a successful fetch; a request after that fetches it
@@ -1255,7 +1256,9 @@ refused when the account already has any live entity.
 The server accepts format versions 1, 2 and 3. Version 1 has no `spaces`
 and no `spaceId`. Versions 1 and 2 have tasks with `evening` and `time`,
 which are turned into `daypart`, `duration` and a reminder as the server's
-own data migration does. An `entities.review` list (from files before
+own data migration does: `evening` or a time from 18:00 gives the evening
+daypart, an earlier time none (entities.md §6.1), and a time gives a
+reminder at that time when the task had none. An `entities.review` list (from files before
 1.0.0-beta.1) is accepted and ignored. Tag titles are lowercased.
 
 The whole file is checked before anything is written: `data.id` must equal

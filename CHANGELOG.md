@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- Today works as in Things. The calendar events of the day stand together at
+  the top, above every task (all-day events first), no longer spread over
+  parts of the day. Then the tasks of the day in your own order, then one
+  section "This Evening". That section only shows when it has a task, or
+  while you drag one.
+- The only part of the day is the evening. Morning and afternoon are gone:
+  from the When picker (which now offers Today and This Evening next to each
+  other), from the badges, from Today's groups and from the demo data. Under
+  a later date the picker has one switch, Evening; such a task shows a small
+  evening mark in Upcoming and lands in This Evening when its day comes.
+- Nothing is migrated or deleted. A task that was planned for the morning or
+  afternoon keeps that value in the database, but every app reads it as "no
+  part of the day" and no app writes it again. Those tasks now stand among
+  the other tasks of the day, at the place their Today order gives them.
+  Reminders are not touched: they go off at exactly the same time. Only the
+  suggested time of a new reminder changed for a task that had the
+  afternoon: 09:00 instead of 13:00 (19:00 for an evening task, as before).
+- Agents (MCP): `daypart` is `evening` or null. `morning` and `afternoon` are
+  still accepted from old callers and stored as null; task output only
+  carries `daypart` when it is the evening. The deprecated `evening` and
+  `time` still work: a time from 18:00 gives the evening, an earlier time
+  none, and a reminder at that time as before.
+- Importing a file of version 1 or 2, and updating a server from
+  1.0.0-alpha.5 or older, follow the same rule: a time before 18:00 no longer
+  gives a morning or afternoon, only the reminder at that time.
+- Specification: `spec/entities.md` §6.1 (morning and afternoon read as none
+  and are never written) and §6.2 (Today and Upcoming on screen); the
+  conformance set is version 5 (`eveningOnly`, `todaySections` in place of
+  `tasksByDaypart` and `eventsByDaypart`, new cases for moving and changing).
+  The sync protocol is unchanged (4).
 - Requesting an invitation. On a server where only people with an invitation
   can register, the sign-in screen can offer "Request an invitation": the
   visitor gives an email address and, if they like, a name and a short

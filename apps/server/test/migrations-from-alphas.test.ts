@@ -166,10 +166,14 @@ describe('migrating the database of every alpha release', () => {
         })
         expect(paint).not.toHaveProperty('evening')
         const painter = parse(byTitle('Call the painter')) as Task
-        expect(painter.daypart).toBe('afternoon')
         if (BEFORE_DAYPARTS.has(version)) {
+          // A time before 18:00 gives no daypart (there is no afternoon any more), only
+          // the reminder at that time.
+          expect(painter.daypart).toBeNull()
           expect(painter.reminder).toEqual({ daysBefore: 0, time: '14:30' })
         } else {
+          // A stored afternoon stays as it is: nothing is migrated, it reads as none.
+          expect(painter.daypart).toBe('afternoon')
           expect(painter.duration).toBe(30)
         }
 

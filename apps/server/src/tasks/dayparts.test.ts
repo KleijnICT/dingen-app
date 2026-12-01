@@ -97,11 +97,18 @@ describe('convertToDayparts', () => {
     const plain = oldTask(database, 'A', {})
 
     const result = convertToDayparts(database.db)
-    expect(result).toEqual({ spaces: 1, evening: 1, timed: 3, reminders: 3, cleaned: 5 })
+    // Only a time from 18:00 gives a daypart: there is no morning or afternoon any more.
+    expect(result).toEqual({ spaces: 1, evening: 1, timed: 1, reminders: 3, cleaned: 5 })
 
     expect(parsed(database, evening.id)).toMatchObject({ daypart: 'evening', reminder: null })
-    expect(parsed(database, morning.id).daypart).toBe('morning')
-    expect(parsed(database, afternoon.id).daypart).toBe('afternoon')
+    expect(parsed(database, morning.id)).toMatchObject({
+      daypart: null,
+      reminder: { daysBefore: 0, time: '09:30' },
+    })
+    expect(parsed(database, afternoon.id)).toMatchObject({
+      daypart: null,
+      reminder: { daysBefore: 0, time: '12:00' },
+    })
     expect(parsed(database, late.id).daypart).toBe('evening')
     expect(parsed(database, plain.id)).toMatchObject({ daypart: null, duration: null })
     for (const task of [evening, morning, afternoon, late, plain]) {
@@ -143,12 +150,7 @@ describe('convertToDayparts', () => {
 
     convertToDayparts(database.db)
     expect(tasks.map((t) => reminderMoment(parsed(database, t.id)))).toEqual(before)
-    expect(tasks.map((t) => parsed(database, t.id).daypart)).toEqual([
-      'morning',
-      'afternoon',
-      null,
-      'evening',
-    ])
+    expect(tasks.map((t) => parsed(database, t.id).daypart)).toEqual([null, null, null, 'evening'])
   })
 
   it('gives a task with a time but no reminder a reminder at that time on the day', () => {
@@ -249,7 +251,7 @@ describe('the dayparts migration at start', () => {
     try {
       expect(listBackups(options.backupDir)).toHaveLength(1)
       expect(parsed(second, task.id)).toMatchObject({
-        daypart: 'afternoon',
+        daypart: null,
         reminder: { daysBefore: 0, time: '13:15' },
       })
       expect(

@@ -60,7 +60,6 @@ function sam(ctx: DemoContext): ImportRecord[] {
   b.task('Send designs to Hannah for feedback', {
     heading: design,
     when: 2,
-    daypart: 'morning',
     reminder: [0, '09:30'],
     created: 4,
   })
@@ -117,7 +116,6 @@ function sam(ctx: DemoContext): ImportRecord[] {
   b.task('Usability test with five people', {
     project: onboarding,
     when: 6,
-    daypart: 'afternoon',
     reminder: [1, '17:00'],
     created: 5,
     checklist: ['x Recruit testers', 'Write the test script', 'Book the meeting room'],
@@ -125,7 +123,6 @@ function sam(ctx: DemoContext): ImportRecord[] {
   b.task('Present the new flow to Luis and the team', {
     project: onboarding,
     when: 11,
-    daypart: 'morning',
     reminder: [0, '10:00'],
     created: 5,
   })
@@ -187,7 +184,6 @@ function sam(ctx: DemoContext): ImportRecord[] {
     3,
     {
       area: business,
-      daypart: 'morning',
       reminder: [0, '09:00'],
       tags: ['computer'],
       notes: 'Hours from the time sheet; reminders for anything older than 30 days.',
@@ -259,7 +255,7 @@ function sam(ctx: DemoContext): ImportRecord[] {
 
   // --- Health ---
   b.task('Book a dentist check-up', { area: health, when: 'anytime', tags: ['calls'], created: 9 })
-  b.task('Yoga class', { area: health, when: 1, daypart: 'morning', reminder: [0, '07:00'] })
+  b.task('Yoga class', { area: health, when: 1, reminder: [0, '07:00'] })
   b.task('Stretch for fifteen minutes', {
     area: health,
     when: 0,
@@ -291,7 +287,13 @@ function sam(ctx: DemoContext): ImportRecord[] {
     tags: ['computer'],
     created: 9,
   })
-  b.task('Chase RSVPs', { heading: guests, when: 8, tags: ['waiting'], created: 9 })
+  b.task('Chase RSVPs', {
+    heading: guests,
+    when: 8,
+    daypart: 'evening',
+    tags: ['waiting'],
+    created: 9,
+  })
   const venue = b.heading(party, 'Venue')
   b.task('Visit The Lantern Room', { heading: venue, done: 5 })
   b.task('Pay the venue deposit', { heading: venue, when: 1, deadline: 3, created: 5 })
@@ -349,7 +351,7 @@ function sam(ctx: DemoContext): ImportRecord[] {
     'Weekly review',
     { unit: 'week', every: 1, basis: 'completion', start: b.day(-22) },
     0,
-    { area: business, daypart: 'afternoon', reminder: [0, '15:45'], doneAt: '16:40' },
+    { area: business, reminder: [0, '15:45'], doneAt: '16:40' },
     [15, 8],
   )
 
@@ -410,7 +412,7 @@ function morgan(ctx: DemoContext): ImportRecord[] {
   b.task('Buy bin bags', { area: home, when: 'anytime', tags: ['errands'] })
   b.task('Order new reading glasses', { area: health, done: 6 })
 
-  b.task('Swim', { area: health, when: 2, daypart: 'morning', reminder: [0, '06:30'] })
+  b.task('Swim', { area: health, when: 2, reminder: [0, '06:30'] })
   b.repeating(
     'Physio exercises',
     { unit: 'day', every: 1, basis: 'schedule', start: b.day(-10) },

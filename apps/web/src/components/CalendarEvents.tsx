@@ -1,33 +1,24 @@
 import { type CalendarEvent, eventSpan, eventsOnDay } from '@dingen/core'
 import { filterEventsByArea } from '../areaFilter.js'
 import { useCalendarData } from '../calendar.js'
-import { type DaypartSlot, eventsByDaypart } from '../dayparts.js'
 import { useT } from '../i18n/index.js'
 import { useWorkspace } from '../store/context.js'
 import { areaColorVar } from './AreaIcons.js'
 
 /**
- * De afspraken van één dag, compact boven de taken: hele dagen eerst, dan op
- * tijd. Alleen lezen; niets is aan te klikken. Geen afspraken, geen blok.
- * Met `slot` alleen die van één dagdeel (Vandaag): de afspraken die dan
- * beginnen, of bij `none` de hele dagen en wat eerder begon. Met `area` (het
- * gebiedfilter van Vandaag) zonder de afspraken uit agenda's van een ander gebied.
+ * The events of one day, compact above the tasks: all-day events first, then
+ * by time. Read only; nothing can be clicked. No events, no block. In Today
+ * and in Upcoming alike they stand together at the top of the day. With
+ * `area` (Today's area filter) without the events of calendars that belong to
+ * another area.
  */
-export function DayEvents({
-  date,
-  slot,
-  area = null,
-}: {
-  date: string
-  slot?: DaypartSlot
-  area?: string | null
-}) {
+export function DayEvents({ date, area = null }: { date: string; area?: string | null }) {
   const t = useT()
   const ws = useWorkspace()
   const data = useCalendarData()
   const { calendars } = data
   const events = filterEventsByArea(data.events, calendars, area, ws)
-  const day = slot ? eventsByDaypart(events, date)[slot] : eventsOnDay(events, date)
+  const day = eventsOnDay(events, date)
   if (day.length === 0) return null
   const colorOf = new Map(calendars.map((c) => [c.id, c.color]))
   const nameOf = new Map(calendars.map((c) => [c.id, c.name]))

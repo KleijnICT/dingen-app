@@ -2,7 +2,6 @@ import {
   type Area,
   addDays,
   type CalendarDate,
-  type Daypart,
   type EntityOf,
   type EntityType,
   entitySchemas,
@@ -41,7 +40,7 @@ export interface TaskInput {
   project?: Project
   heading?: Heading
   when?: WhenInput
-  daypart?: Daypart
+  daypart?: 'evening'
   /** Estimated minutes. */
   duration?: number
   /** [days before, time]. */

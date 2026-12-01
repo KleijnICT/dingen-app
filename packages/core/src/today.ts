@@ -1,19 +1,13 @@
-import { type CalendarEvent, eventSpan, eventsOnDay } from './calendar.js'
 import { addDays, weekdayOf } from './dates.js'
-import { DAYPARTS, daypartOf } from './dayparts.js'
-import type { CalendarDate, Daypart, Task } from './entities.js'
+import { eveningOnly } from './dayparts.js'
+import type { CalendarDate, Task } from './entities.js'
 
 /**
- * Today's layout, shared by every client (plan 25): the groups of Today
- * (first the tasks without a daypart, then Morning, Afternoon and Evening)
- * with the calendar events under the daypart of their start time, "Next
+ * Today's layout, shared by every client: the calendar events of the day
+ * together at the top (`eventsOnDay`), then the tasks of the day, then one
+ * section "This Evening" with the tasks planned for the evening. Also "Next
  * week" in the When picker, and which tasks are new in Today.
  */
-
-/** A group in Today: the tasks without a daypart (`none`, at the top) or a daypart. */
-export type DaypartSlot = Daypart | 'none'
-
-export const SLOTS: readonly DaypartSlot[] = ['none', ...DAYPARTS]
 
 /** The Monday of next week; on a Monday the one a week later, on a Sunday tomorrow. */
 export function nextWeek(today: string): string {
@@ -21,36 +15,26 @@ export function nextWeek(today: string): string {
   return addDays(today, daysToMonday)
 }
 
-/** Tasks per group, in the order given. */
-export function tasksByDaypart<T extends Pick<Task, 'daypart'>>(
-  tasks: readonly T[],
-): Record<DaypartSlot, T[]> {
-  const groups: Record<DaypartSlot, T[]> = { none: [], morning: [], afternoon: [], evening: [] }
-  for (const task of tasks) groups[task.daypart ?? 'none'].push(task)
-  return groups
+/** Today's tasks in two sections: the day and This Evening. */
+export interface TodaySections<T> {
+  /** The tasks of the day: no daypart, or a stored morning or afternoon. */
+  day: T[]
+  /** The tasks planned for the evening. */
+  evening: T[]
 }
 
 /**
- * The events of a day per group, in the order of `eventsOnDay`. An event goes
- * under the daypart of its start time; all-day events and those that started
- * on an earlier day stay at the top.
+ * Today's tasks per section, each in the order given. Only a stored
+ * `evening` puts a task in This Evening; `morning` and `afternoon` read as
+ * none, so those tasks stand among the tasks of the day at the place their
+ * Today order gives them.
  */
-export function eventsByDaypart(
-  events: readonly CalendarEvent[],
-  date: string,
-): Record<DaypartSlot, CalendarEvent[]> {
-  const groups: Record<DaypartSlot, CalendarEvent[]> = {
-    none: [],
-    morning: [],
-    afternoon: [],
-    evening: [],
-  }
-  for (const event of eventsOnDay([...events], date)) {
-    const span = eventSpan(event, date)
-    const start = span === 'single' || span === 'first' ? event.startTime : null
-    groups[start ? daypartOf(start) : 'none'].push(event)
-  }
-  return groups
+export function todaySections<T extends Pick<Task, 'daypart'>>(
+  tasks: readonly T[],
+): TodaySections<T> {
+  const sections: TodaySections<T> = { day: [], evening: [] }
+  for (const task of tasks) sections[eveningOnly(task.daypart) ? 'evening' : 'day'].push(task)
+  return sections
 }
 
 /**

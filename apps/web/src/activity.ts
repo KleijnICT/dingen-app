@@ -154,8 +154,9 @@ function valueText(
     case 'evening':
       return value ? t('activity.yes') : t('activity.no')
     case 'daypart':
+      // The history says what was written, also a morning or afternoon from before.
       return value === 'morning' || value === 'afternoon' || value === 'evening'
-        ? t(`daypart.${value}`).toLocaleLowerCase()
+        ? t(`activity.daypart.${value}`)
         : String(value)
     case 'projectId':
       return ws.projectById.get(String(value))?.title || t('activity.untitled')

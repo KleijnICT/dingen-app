@@ -1,4 +1,5 @@
 import { addDays } from './dates.js'
+import { eveningOnly } from './dayparts.js'
 import type {
   Area,
   ChecklistItem,
@@ -122,6 +123,10 @@ export function commitTask(
   fields: Record<string, unknown>,
 ): void {
   if (Object.keys(fields).length === 0) return
+  // Morning and afternoon are not written any more: they read as none.
+  if (fields.daypart === 'morning' || fields.daypart === 'afternoon') {
+    fields = { ...fields, daypart: null }
+  }
   w.mutate('task', task.id, { ...fields, ...clearedSchedule(task, fields) })
   const template = task.templateId ? ws.templateById.get(task.templateId) : undefined
   if (!template || task.status !== 'open') return
@@ -403,6 +408,7 @@ export function setRepeat(w: Writer, ws: Snapshot, task: Task, rule: Repeat): vo
     deadline: null,
     repeat: rule,
     templateId: null,
+    daypart: eveningOnly(task.daypart),
     todayOrder: null,
   }
   w.create('task', template)
@@ -441,6 +447,7 @@ export function duplicateOf(ws: Snapshot, task: Task): { task: Task; checklist: 
     repeat: null,
     templateId: null,
     assigneeId: null,
+    daypart: eveningOnly(task.daypart),
     tagIds: [...task.tagIds],
     order: orderBetween(
       task.order,
@@ -578,18 +585,20 @@ export function moveFields(ws: Snapshot, task: Task, target: MoveTarget): Record
       fields.headingId = null
       break
     case 'when': {
-      // No daypart given: a task keeps its own (on another date too).
+      // No daypart given: a task keeps its evening (on another date too). A stored
+      // morning or afternoon reads as none and is never written again.
+      const own = eveningOnly(task.daypart)
       const daypart =
         target.when.kind === 'date'
           ? target.daypart === undefined
-            ? task.daypart
-            : target.daypart
+            ? own
+            : eveningOnly(target.daypart)
           : null
       // Back to the Inbox means unprocessed again: no list either.
       const toInbox =
         target.when.kind === 'inbox' && (task.projectId !== null || task.areaId !== null)
-      if (sameWhen(task.when, target.when) && task.daypart === daypart && !toInbox) return fields
-      if (!sameWhen(task.when, target.when) || task.daypart !== daypart) {
+      if (sameWhen(task.when, target.when) && own === daypart && !toInbox) return fields
+      if (!sameWhen(task.when, target.when) || own !== daypart) {
         fields.when = target.when
         fields.daypart = daypart
       }

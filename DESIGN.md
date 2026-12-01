@@ -166,10 +166,10 @@ red hover.
 
 ### Section headings
 
-One style for group titles, daypart headings, filter titles and panel
+One style for group titles, the This Evening heading, filter titles and panel
 section labels: `--text-sm`, `--weight-strong`, `--muted`, no capitals. New
-headings use `.section-heading`. A daypart heading adds a hairline and uses
-`--fg`.
+headings use `.section-heading`. The This Evening heading in Today adds a
+hairline, uses `--fg` and carries the moon in `--evening`.
 
 ### Empty states
 
@@ -261,7 +261,7 @@ field pickers. Do not build another floating surface.
   so click-outside and focus work as before. `align` (start, end, center,
   stretch) and `side` (below, above) place it; no positioning in other CSS.
 - **Sections.** `SheetSection` groups content under a small heading in the
-  `.section-heading` style (Planning, Organisation; When, Daypart). Fields,
+  `.section-heading` style (Planning, Organisation; When). Fields,
   chips and text use `inset` to line up with the heading; rows (menu items,
   the move list) bring their own inset. `SheetDivider` is the hairline.
 - **Menu items.** `.menu-item`: a 16px icon in `--muted`, the label, and on the
