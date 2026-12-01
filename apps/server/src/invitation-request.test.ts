@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import {
+  InvitationRequestService,
   oneLine,
   plainText,
   REQUEST_GLOBAL,
+  REQUEST_KEPT_MS,
   REQUEST_PER_ADDRESS,
   REQUEST_PER_CLIENT,
+  writeRequestAddress,
 } from './auth/invitation-request.js'
 import { parseMail } from './config.js'
 import { type OpenedDatabase, openDatabase } from './db.js'
@@ -394,5 +397,107 @@ describe('cleaning the text of a request', () => {
   it('keeps line breaks in a message, and nothing else that is not text', () => {
     expect(plainText('a\r\nb\rc\u2028d\u0007e\n\n\n\nf  \n')).toBe('a\nb\nc\nde\n\nf')
     expect(plainText('tab\there')).toBe('tab\there')
+  })
+})
+
+describe('how long the limits remember an address', () => {
+  const HOUR = 60 * 60 * 1000
+
+  function service(broken?: { on: boolean }) {
+    const database = openDatabase(':memory:')
+    open.push(database)
+    writeRequestAddress(database.db, 'invites@example.com', 'en')
+    const mail = new MailService(parseMail(SMTP), async () => {
+      if (broken?.on) throw new Error('451 try later')
+    })
+    return new InvitationRequestService(database.db, mail, {
+      mode: () => 'invite',
+      hasUsers: () => true,
+    })
+  }
+
+  it('keeps a client address and a requester address for 61 minutes at most', () => {
+    expect(REQUEST_KEPT_MS).toBe(61 * 60 * 1000)
+  })
+
+  it('forgets every key by itself, without another request', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const requests = service()
+    expect(await requests.request({ email: 'Cas@Example.com' }, { clientKey: '203.0.113.1' })).toBe(
+      'ok',
+    )
+    // The client address, the requester address and the count for the whole server.
+    expect(requests.heldKeys()).toBe(3)
+    await vi.advanceTimersByTimeAsync(HOUR - 1000)
+    expect(requests.heldKeys()).toBe(3)
+    await vi.advanceTimersByTimeAsync(REQUEST_KEPT_MS - HOUR + 1000)
+    expect(requests.heldKeys()).toBe(0)
+    // Nothing is left to do: no timer stays behind.
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('forgets each key 61 minutes after its own last request', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const requests = service()
+    await requests.request({ email: 'a@example.com' }, { clientKey: '203.0.113.1' })
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    await requests.request({ email: 'b@example.com' }, { clientKey: '203.0.113.2' })
+    expect(requests.heldKeys()).toBe(5)
+    // 11:01: the first client and address are gone, the second and the server count stay.
+    await vi.advanceTimersByTimeAsync(31 * 60 * 1000)
+    expect(requests.heldKeys()).toBe(3)
+    // 11:31: everything is gone.
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    expect(requests.heldKeys()).toBe(0)
+  })
+
+  it('does not keep an address longer because it keeps being refused', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const requests = service()
+    for (let i = 0; i < REQUEST_PER_CLIENT; i++) {
+      await requests.request({ email: `p${i}@example.com` }, { clientKey: '203.0.113.1' })
+    }
+    // Refused requests for the rest of the hour, up to the last minute.
+    for (let minute = 10; minute <= 60; minute += 10) {
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000 - (minute === 60 ? 1000 : 0))
+      expect(
+        await requests.request({ email: 'again@example.com' }, { clientKey: '203.0.113.1' }),
+      ).toBe('limited')
+    }
+    await vi.advanceTimersByTimeAsync(REQUEST_KEPT_MS - HOUR + 1000)
+    expect(requests.heldKeys()).toBe(0)
+  })
+
+  it('keeps nothing of the requester address when the mail fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const requests = service({ on: true })
+    expect(await requests.request({ email: 'cas@example.com' }, { clientKey: '203.0.113.1' })).toBe(
+      'mail_failed',
+    )
+    // Only the client address is held (it counts towards its limit).
+    expect(requests.heldKeys()).toBe(1)
+    requests.close()
+    expect(requests.heldKeys()).toBe(0)
+  })
+
+  it('the timer does not keep the process alive', async () => {
+    const unref = vi.fn()
+    const original = globalThis.setTimeout
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      const timer = original(fn, ms)
+      const real = timer.unref.bind(timer)
+      timer.unref = () => {
+        unref()
+        return real()
+      }
+      return timer
+    }) as typeof setTimeout)
+    const requests = service()
+    await requests.request({ email: 'cas@example.com' }, { clientKey: '203.0.113.1' })
+    expect(unref).toHaveBeenCalled()
+    requests.close()
   })
 })

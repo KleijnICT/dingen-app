@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-beta.5
+
+Today as in Things, with only This Evening, and requesting an invitation
+from the sign-in screen. A pre-release; `:latest` points to it. No database
+migration: the address for invitation requests is kept with the registration
+mode, and a task that had a morning or afternoon keeps that value, which is
+no longer read. The sync protocol is unchanged (4), so apps from
+1.0.0-beta.1 keep syncing. Reload the web app to get the new version.
 
 - Today works as in Things. The calendar events of the day stand together at
   the top, above every task (all-day events first), no longer spread over
@@ -27,11 +34,6 @@
 - Importing a file of version 1 or 2, and updating a server from
   1.0.0-alpha.5 or older, follow the same rule: a time before 18:00 no longer
   gives a morning or afternoon, only the reminder at that time.
-- Specification: `spec/entities.md` §6.1 (morning and afternoon read as none
-  and are never written) and §6.2 (Today and Upcoming on screen); the
-  conformance set is version 5 (`eveningOnly`, `todaySections` in place of
-  `tasksByDaypart` and `eventsByDaypart`, new cases for moving and changing).
-  The sync protocol is unchanged (4).
 - Requesting an invitation. On a server where only people with an invitation
   can register, the sign-in screen can offer "Request an invitation": the
   visitor gives an email address and, if they like, a name and a short
@@ -46,12 +48,11 @@
   address, 2 mails per requester address, 20 mails for the whole server.
 - A request that fails because the mail server refused the mail still counts
   towards the limit of the client address; it does not count towards the
-  other two. The specification now says so.
-- No database migration: the address is kept with the registration mode.
-- Specification: `spec/api.md` §5.5 has the new endpoints
-  (`POST /api/auth/invitation-request`, `GET` and `PUT
-  /api/admin/invitation-request`) and the form, and `GET /api/auth/status`
-  has the new `invitationRequest`. The sync protocol is unchanged (4).
+  other two.
+- The limits remember a client address and a requester's address in memory
+  only, and the server now forgets each of them by itself at most 61 minutes
+  after its last counted request. Before, an address stayed until the same
+  one came back, the server restarted or more than 10,000 were held.
 - MCP over `/mcp`: a request with an `mcp-protocol-version` the server does
   not know now gets the answer it should, 400 with the JSON-RPC error
   "Unsupported protocol version" and the list of supported versions. It got
@@ -63,6 +64,14 @@
   `Accept` or `Content-Type`, for example). A real fault in the server still
   gives 500 and the stack in the log. The server supports the MCP protocol
   up to 2025-11-25.
+- Specification: `spec/entities.md` §6.1 (morning and afternoon read as none
+  and are never written) and §6.2 (Today and Upcoming on screen); the
+  conformance set is version 5 (`eveningOnly`, `todaySections` in place of
+  `tasksByDaypart` and `eventsByDaypart`, new cases for moving and changing).
+- Specification: `spec/api.md` §5.5 has the new endpoints
+  (`POST /api/auth/invitation-request`, `GET` and `PUT
+  /api/admin/invitation-request`) and the form, and `GET /api/auth/status`
+  has the new `invitationRequest`.
 
 ## 1.0.0-beta.4
 
