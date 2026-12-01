@@ -1298,19 +1298,20 @@ cookie, if any, and clears the cookie. Always answers 200
 { "hasUsers": true, "registrationOpen": false, "registration": "invite", "passwordReset": true }
 ```
 
-| Field              | Meaning                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `hasUsers`         | false on a fresh server: the first account is still to be made.                     |
-| `registrationOpen` | true when anyone may create an account now (registration `open`, or no users yet).  |
-| `registration`     | `"closed"`, `"open"` or `"invite"`.                                                 |
-| `passwordReset`    | present and true when "forgot password" works (mail and public address configured). |
-| `demo`             | present and true on a demo server.                                                  |
+| Field               | Meaning                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `hasUsers`          | false on a fresh server: the first account is still to be made.                     |
+| `registrationOpen`  | true when anyone may create an account now (registration `open`, or no users yet).  |
+| `registration`      | `"closed"`, `"open"` or `"invite"`.                                                 |
+| `passwordReset`     | present and true when "forgot password" works (mail and public address configured). |
+| `invitationRequest` | present and true when a visitor can ask for an invitation (api.md §5.5).            |
+| `demo`              | present and true on a demo server.                                                  |
 
 The server also has endpoints for registering, invitations, password reset
 and setting up two-step verification (`/register`, `/invite/:token`,
-`/forgot`, `/reset`, `/two-step/*`, `/password`, `/today-seen`). They are
-in [api.md](api.md). Two-step setup and password change accept only a
-session, not a token.
+`/forgot`, `/reset`, `/invitation-request`, `/two-step/*`, `/password`,
+`/today-seen`). They are in [api.md](api.md). Two-step setup and password
+change accept only a session, not a token.
 
 ### 10.6 Bearer tokens
 

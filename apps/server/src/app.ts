@@ -7,6 +7,7 @@ import { BackupAdmin, type BackupHost } from './admin/backups.js'
 import { readRegistration, seedRegistration } from './admin/registration.js'
 import { UserAdmin } from './admin/users.js'
 import { AgentService } from './agents/service.js'
+import { InvitationRequestService } from './auth/invitation-request.js'
 import { InvitationService } from './auth/invitations.js'
 import { authenticate, requireAllScope, requireAuth } from './auth/middleware.js'
 import { PasswordResetService } from './auth/reset.js'
@@ -116,7 +117,16 @@ export function createApp(deps: AppDeps) {
   const resets = new PasswordResetService(deps.db, mail)
   const twoStep = new TwoStepService(deps.db)
   const publicUrl = deps.publicUrl ?? null
-  app.route('/api/auth', authRoutes({ demo: deps.demo ?? false, mail, resets, twoStep, publicUrl }))
+  const requests = new InvitationRequestService(deps.db, mail, {
+    mode: () => auth.registrationMode(),
+    hasUsers: () => auth.hasUsers(),
+    demo: deps.demo ?? false,
+    publicUrl,
+  })
+  app.route(
+    '/api/auth',
+    authRoutes({ demo: deps.demo ?? false, mail, resets, twoStep, requests, publicUrl }),
+  )
   app.route('/api', agentRoutes())
   // Account-wide endpoints: the owner, or an agent with an `all` grant.
   app.use('/api/sync/*', requireAllScope('read'))
@@ -154,7 +164,7 @@ export function createApp(deps: AppDeps) {
       db: deps.db,
       users: new UserAdmin(deps.db),
       ...(deps.backups ? { backups: new BackupAdmin(deps.backups) } : {}),
-      security: adminSecurityRoutes({ mail, resets, twoStep, publicUrl }),
+      security: adminSecurityRoutes({ db: deps.db, mail, resets, twoStep, publicUrl }),
     }),
   )
 

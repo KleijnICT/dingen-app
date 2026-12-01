@@ -21,6 +21,7 @@ import { ReminderSettings } from './components/ReminderSettings.js'
 import { TagSettings } from './components/TagSettings.js'
 import { TwoStepSettings } from './components/TwoStepSettings.js'
 import { LOCALES, type Locale, setLocale, useLocale, useT } from './i18n/index.js'
+import type { SettingsTab } from './settingsTab.js'
 
 const TABS = [
   { id: 'general', icon: SettingsIcon },
@@ -32,19 +33,21 @@ const TABS = [
   // --- beheer: alleen voor beheerders (plan 32) ---
   { id: 'admin', icon: ShieldCheck, adminOnly: true },
   { id: 'about', icon: Info },
-] as const
-type TabId = (typeof TABS)[number]['id']
+] as const satisfies readonly { id: SettingsTab; icon: unknown; adminOnly?: boolean }[]
+type TabId = SettingsTab
 
 interface Props {
   user: User
   onSignedOut: () => void
   onClose: () => void
+  /** The tab to open on (a link like `/account?tab=admin`); else the first. */
+  initialTab?: SettingsTab | undefined
 }
 
 /** The settings window: a dialog over the app with a tab per subject. */
-export function Settings({ user, onSignedOut, onClose }: Props) {
+export function Settings({ user, onSignedOut, onClose, initialTab }: Props) {
   const t = useT()
-  const [tab, setTab] = useState<TabId>('general')
+  const [tab, setTab] = useState<TabId>(initialTab ?? 'general')
   const dialog = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

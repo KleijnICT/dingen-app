@@ -59,3 +59,55 @@ export function testMail(locale: MailLocale): Mail {
     text: `This is a test mail from ${APP_NAME}. Sending mail works.`,
   }
 }
+
+export interface InvitationRequestDetails {
+  /** The requester's address; replies go there. */
+  email: string
+  /** One line, or empty. */
+  name: string
+  /** Plain text, or empty. */
+  message: string
+  /** The address already has an account on this server. */
+  hasAccount: boolean
+  /** Where the administrator makes an invitation, or null without a public address. */
+  settingsLink: string | null
+}
+
+/** To the administrator: someone asks for an invitation. The message is quoted, line by line. */
+export function invitationRequestMail(locale: MailLocale, details: InvitationRequestDetails): Mail {
+  const nl = locale === 'nl'
+  const quoted = details.message
+    ? details.message.split('\n').map((line) => (line ? `> ${line}` : '>'))
+    : []
+  const lines = [
+    nl
+      ? `Iemand vraagt om een uitnodiging voor ${APP_NAME}.`
+      : `Someone asks for an invitation to ${APP_NAME}.`,
+    '',
+    `${nl ? 'E-mailadres' : 'Email address'}: ${details.email}`,
+    ...(details.name ? [`${nl ? 'Naam' : 'Name'}: ${details.name}`] : []),
+    ...(details.hasAccount
+      ? [
+          nl
+            ? 'Dit adres heeft al een account op deze server.'
+            : 'This address already has an account on this server.',
+        ]
+      : []),
+    ...(quoted.length > 0 ? ['', nl ? 'Hun bericht:' : 'Their message:', ...quoted] : []),
+    '',
+    nl
+      ? 'Wil je deze persoon uitnodigen? Maak een uitnodigingslink bij Instellingen > Beheer > Registratie en stuur die terug; een antwoord op deze mail gaat naar het adres hierboven.'
+      : 'To invite this person, create an invitation link in Settings > Administration > Registration and send it back; a reply to this mail goes to the address above.',
+    ...(details.settingsLink ? [details.settingsLink] : []),
+    '',
+    nl
+      ? 'Dit komt van het inlogscherm en is door de aanvrager zelf ingevuld; de server heeft het adres niet gecontroleerd.'
+      : 'This comes from the sign-in screen and was filled in by the requester; the server has not verified the address.',
+  ]
+  return {
+    subject: nl
+      ? `Verzoek om een uitnodiging voor ${APP_NAME}: ${details.email}`
+      : `Invitation request for ${APP_NAME}: ${details.email}`,
+    text: lines.join('\n'),
+  }
+}

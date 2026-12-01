@@ -44,6 +44,7 @@ import {
 import { SIDEBAR_LIMITS } from './resize.js'
 import { navigate, parseRoute, usePath } from './router.js'
 import { Settings } from './Settings.js'
+import { settingsTabFromSearch } from './settingsTab.js'
 import { type SidebarShape, sidebarRoom, sidebarShape } from './sidebarFold.js'
 import { useBuildWorkspace, useEngine, WorkspaceContext } from './store/context.js'
 import { initTodaySeen, refreshTodaySeen } from './todaySeen.js'
@@ -76,6 +77,13 @@ export function Shell({ user, onSignedOut }: Props) {
   const route = parseRoute(path)
   const [dragging, setDragging] = useState<DragData | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(route.kind === 'account')
+  // `/account?tab=admin` (the link in a mail to the administrator) opens on that tab.
+  const [linkedTab] = useState(() =>
+    route.kind === 'account'
+      ? settingsTabFromSearch(window.location.search, user.isAdmin === true)
+      : undefined,
+  )
+  const [settingsTab, setSettingsTab] = useState(linkedTab)
   const [searchOpen, setSearchOpen] = useState(false)
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [panelSlot, setPanelSlot] = useState<HTMLDivElement | null>(null)
@@ -84,7 +92,10 @@ export function Shell({ user, onSignedOut }: Props) {
   const [pageSlot, setPageSlot] = useState<HTMLDivElement | null>(null)
   const head = useMemo(() => ({ crumb: crumbSlot, page: pageSlot }), [crumbSlot, pageSlot])
   const actions = useMemo(() => ({ openSearch: () => setSearchOpen(true) }), [])
-  const closeSettings = useCallback(() => setSettingsOpen(false), [])
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false)
+    setSettingsTab(undefined)
+  }, [])
   const closeSearch = useCallback(() => setSearchOpen(false), [])
   const narrow = useNarrow()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -316,7 +327,14 @@ export function Shell({ user, onSignedOut }: Props) {
             {dragging && <DragGhost data={dragging} />}
           </DragOverlay>
         </DndContext>
-        {settingsOpen && <Settings user={user} onSignedOut={onSignedOut} onClose={closeSettings} />}
+        {settingsOpen && (
+          <Settings
+            user={user}
+            onSignedOut={onSignedOut}
+            onClose={closeSettings}
+            initialTab={settingsTab}
+          />
+        )}
         {searchOpen && <Search onClose={closeSearch} />}
         <UpdateNotice />
       </ShellActions.Provider>

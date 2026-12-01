@@ -590,6 +590,18 @@ export const en = {
   'auth.forgot.sent':
     'If {email} belongs to an account, a link is on its way. It works once, for one hour. Check your spam folder too.',
   'auth.backToSignIn': 'Back to sign in',
+  'auth.request': 'Request an invitation',
+  'auth.request.intro':
+    'This server is by invitation only. Ask its administrator for an invitation; if they invite you, you get a link by email.',
+  'auth.request.name': 'Name (optional)',
+  'auth.request.message': 'Message (optional)',
+  'auth.request.send': 'Send request',
+  'auth.request.sent':
+    'Your request is on its way to the administrator of this server. If they invite you, you get a link at {email}.',
+  'auth.request.limited': 'Too many requests. Try again in an hour.',
+  'auth.request.unavailable': 'This server does not take requests for an invitation.',
+  'auth.request.failed': 'The request could not be sent. Try again later.',
+  'auth.request.invalid': 'Check the email address.',
   'auth.twoStep.prompt': 'Enter the 6-digit code from your authenticator app.',
   'auth.twoStep.code': 'Code',
   'auth.twoStep.recoveryPrompt': 'Enter one of your recovery codes. Each one works once.',
@@ -673,6 +685,15 @@ export const en = {
   'admin.registration.inviteHelp':
     'Only someone with an invitation link from an administrator can create an account.',
   'admin.registration.openHelp': 'Anyone who can reach this server can create an account.',
+  'admin.requests.label': 'Email invitation requests to',
+  'admin.requests.save': 'Save',
+  'admin.requests.help':
+    'With an address here, the sign-in screen offers “Request an invitation”. A request is emailed to this address and not kept on the server. Leave it empty to turn this off.',
+  'admin.requests.on': 'Requests are emailed to {email}.',
+  'admin.requests.off': 'The sign-in screen no longer offers “Request an invitation”.',
+  'admin.requests.noMail':
+    'Email is not set up on this server, so the sign-in screen does not offer this yet.',
+  'admin.requests.invalid': 'That is not an email address.',
   'admin.backups.title': 'Backups',
   'admin.backups.intro':
     'Dingen makes a backup every night and before every update. Download one to keep a copy somewhere else.',
