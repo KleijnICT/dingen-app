@@ -6,7 +6,7 @@ administration and data. [protocol.md](protocol.md) covers syncing,
 signing in (§10) and health, members and access (§11); this file refers to
 it and does not repeat it.
 
-It describes what the server does at 1.0.0-beta.4. Where it is silent or
+It describes what the server does at 1.0.0-beta.5. Where it is silent or
 unclear, that is a gap in the specification: report it, do not guess from
 the web app.
 
@@ -1214,7 +1214,7 @@ filename="dingen-export-<YYYY-MM-DD>.json"`:
 {
   "format": "dingen-export",
   "version": 3,
-  "appVersion": "1.0.0-beta.4",
+  "appVersion": "1.0.0-beta.5",
   "exportedAt": "2026-11-26T11:03:23.811Z",
   "spaces": [{ "id": "01M8BRCEGFPRFWE6C9JPDJGEM6", "kind": "personal" }],
   "entities": {
