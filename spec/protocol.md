@@ -1212,7 +1212,11 @@ verification on. No session yet, no cookie. Body:
 The client address for the rate limit is the first value of
 `X-Forwarded-For`; without that header every client counts as the same
 address. The
-counters live in memory and reset when the server restarts.
+counters live in memory and reset when the server restarts. A counter holds
+the address signed in with (lower case) together with the client address,
+and is dropped after a sign-in that succeeds or, by itself, at most 16
+minutes after its first failed attempt (the 15 minutes, plus up to a minute
+for the clean-up), also when the same address never comes back.
 
 ### 10.3 `POST /api/auth/login/two-step`
 
@@ -1242,7 +1246,9 @@ also has `"recoveryCodesLeft": <integer>`.
 | 429    | `{"error":"too_many_attempts"}`           | 5 wrong codes on this challenge, or 10 wrong codes for the account within 15 minutes. The challenge is gone. |
 
 A challenge lives **5 minutes**. Challenges are kept in memory; a server
-restart ends them (`challenge_expired`).
+restart ends them (`challenge_expired`). A challenge that is never answered
+is dropped by itself at most 6 minutes after it was made, and the count of
+wrong codes for an account at most 16 minutes after the first wrong code.
 
 ### 10.4 The session
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- The limits of signing in, two-step codes and "Forgot password?" now forget
+  what they remember by themselves, as the limit of invitation requests
+  already did. Before, a client address, an email address or an account
+  stayed in memory until the same one came back or the server restarted.
+  Now, also when it never comes back:
+  - "Forgot password?": the client address and the address asked for, at
+    most 61 minutes after the last counted request;
+  - signing in: the address with the client address, at most 16 minutes
+    after the first failed attempt (or at once after a sign-in that works);
+  - two-step codes: the count of wrong codes for an account at most 16
+    minutes after the first wrong code, and a sign-in that waits for its
+    code at most 6 minutes.
+    The limits themselves did not change. Nothing of this is ever stored in
+    the database. `spec/protocol.md` §10.2 and §10.3 and `spec/api.md` say so.
+
 ## 1.0.0-beta.5
 
 Today as in Things, with only This Evening, and requesting an invitation

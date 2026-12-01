@@ -7,6 +7,7 @@ import { type MailLocale, resetMail } from '../mail/messages.js'
 import type { MailService } from '../mail/service.js'
 import { passwordResets, sessions, users } from '../schema.js'
 import { hashPassword } from './password.js'
+import { earliest, PurgeTimer } from './purge.js'
 import { HA_EMAIL_DOMAIN } from './service.js'
 
 /** A link from "Forgot password?" works for one hour. */
@@ -61,6 +62,13 @@ function check(
 export class PasswordResetService {
   private readonly perAddress = new Map<string, number[]>()
   private readonly perClient = new Map<string, number[]>()
+  private readonly purgeTimer = new PurgeTimer(
+    () => {
+      const oldest = earliest(this.stores().flatMap((store) => [...store.values()].flat()))
+      return oldest === null ? null : oldest + RESET_WINDOW_MS
+    },
+    (now) => this.purge(new Date(now)),
+  )
 
   constructor(
     private readonly db: Db,
@@ -128,6 +136,50 @@ export class PasswordResetService {
   ): { result: 'ok' | 'limited'; sent: Promise<void> } {
     const now = options.now ?? new Date()
     const email = emailInput.trim().toLowerCase()
+    try {
+      return this.counted(email, options, now)
+    } finally {
+      this.purgeTimer.schedule()
+    }
+  }
+
+  /** The number of keys (client addresses, email addresses) the limits hold right now. */
+  heldKeys(): number {
+    return this.perAddress.size + this.perClient.size
+  }
+
+  /**
+   * Drops every request older than an hour, and every key that has none left.
+   * A timer does this by itself at most a minute after a request has left the
+   * hour, so a client address or an email address stays in memory for 61
+   * minutes after its last counted request at most.
+   */
+  purge(now: Date = new Date()): void {
+    const t = now.getTime()
+    for (const store of this.stores()) {
+      for (const [key, times] of store) {
+        const recent = times.filter((at) => t - at < RESET_WINDOW_MS)
+        if (recent.length === 0) store.delete(key)
+        else if (recent.length !== times.length) store.set(key, recent)
+      }
+    }
+  }
+
+  /** Stops the purge timer and forgets every key (for a server that shuts down). */
+  close(): void {
+    this.purgeTimer.stop()
+    for (const store of this.stores()) store.clear()
+  }
+
+  private stores(): Map<string, number[]>[] {
+    return [this.perAddress, this.perClient]
+  }
+
+  private counted(
+    email: string,
+    options: { clientKey: string; locale: MailLocale; base: string },
+    now: Date,
+  ): { result: 'ok' | 'limited'; sent: Promise<void> } {
     if (!this.allow(this.perClient, options.clientKey, RESET_PER_CLIENT, now)) {
       return { result: 'limited', sent: Promise.resolve() }
     }

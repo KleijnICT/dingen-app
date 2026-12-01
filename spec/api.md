@@ -829,6 +829,13 @@ account, and sent before the mail goes out. No mail is sent to an unknown
 address, a blocked account, a Home Assistant account, or for more than 3
 requests for one address within an hour (the answer stays the same).
 
+The two limits remember the client address and the address asked for (in
+lower case, whether or not it has an account), each with the times of its
+counted requests, in memory only. The server drops an address by itself at
+most 61 minutes after its last counted request (the hour, plus up to a
+minute for the clean-up), also when no further request comes; a request
+refused with 429 does not extend that. A restart empties both.
+
 | Status | Body                                      | When                                                                                                             |
 | ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | 404    | `{"error":"mail_not_configured"}`         | The server has no outgoing mail.                                                                                 |

@@ -8,6 +8,7 @@ import { invitations, sessions, users } from '../schema.js'
 import { createPersonalSpace } from '../spaces/service.js'
 import { checkInvitation, type InvitationProblem } from './invitations.js'
 import { hashPassword, hasUsablePassword, NO_PASSWORD, verifyPassword } from './password.js'
+import { earliest, PurgeTimer } from './purge.js'
 
 export interface User {
   id: string
@@ -108,6 +109,13 @@ function normalizeEmail(email: string): string {
 
 export class AuthService {
   private readonly failedAttempts = new Map<string, { count: number; firstAt: number }>()
+  private readonly purgeTimer = new PurgeTimer(
+    () => {
+      const first = earliest([...this.failedAttempts.values()].map((entry) => entry.firstAt))
+      return first === null ? null : first + ATTEMPT_WINDOW_MS
+    },
+    (now) => this.purgeFailedAttempts(now),
+  )
   private readonly sessionTtlMs: number
 
   constructor(
@@ -357,6 +365,29 @@ export class AuthService {
       .run()
   }
 
+  /** The number of keys the sign-in limit holds right now. */
+  heldAttemptKeys(): number {
+    return this.failedAttempts.size
+  }
+
+  /**
+   * Drops every count of failed attempts whose 15 minutes are over. A timer
+   * does this by itself at most a minute later, so a key (an email address
+   * with a client address, or an account) stays in memory for 16 minutes
+   * after the first failed attempt at most.
+   */
+  purgeFailedAttempts(now: number = Date.now()): void {
+    for (const [key, entry] of this.failedAttempts) {
+      if (now - entry.firstAt > ATTEMPT_WINDOW_MS) this.failedAttempts.delete(key)
+    }
+  }
+
+  /** Stops the purge timer and forgets every count (for a server that shuts down). */
+  close(): void {
+    this.purgeTimer.stop()
+    this.failedAttempts.clear()
+  }
+
   private assertNotLocked(key: string): void {
     const entry = this.failedAttempts.get(key)
     if (!entry) return
@@ -374,5 +405,6 @@ export class AuthService {
     } else {
       entry.count += 1
     }
+    this.purgeTimer.schedule()
   }
 }

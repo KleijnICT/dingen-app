@@ -4,6 +4,7 @@ import { and, count, eq, isNotNull, isNull, lt, or } from 'drizzle-orm'
 import { sha256 } from '../agents/service.js'
 import type { Db } from '../db.js'
 import { totpRecoveryCodes, users } from '../schema.js'
+import { earliest, PurgeTimer } from './purge.js'
 import { AuthError } from './service.js'
 import {
   hashRecoveryCode,
@@ -45,6 +46,14 @@ interface Challenge {
 export class TwoStepService {
   private readonly challenges = new Map<string, Challenge>()
   private readonly failures = new Map<string, { count: number; firstAt: number }>()
+  private readonly purgeTimer = new PurgeTimer(
+    () =>
+      earliest([
+        ...[...this.challenges.values()].map((challenge) => challenge.expiresAt),
+        ...[...this.failures.values()].map((entry) => entry.firstAt + ATTEMPT_WINDOW_MS),
+      ]),
+    (now) => this.purge(now),
+  )
 
   constructor(private readonly db: Db) {}
 
@@ -184,6 +193,7 @@ export class TwoStepService {
     this.pruneChallenges(now)
     const token = randomBytes(32).toString('base64url')
     this.challenges.set(sha256(token), { userId, expiresAt: now + CHALLENGE_TTL_MS, attempts: 0 })
+    this.purgeTimer.schedule()
     return token
   }
 
@@ -231,6 +241,31 @@ export class TwoStepService {
     return { ok: false, problem: 'invalid_code' }
   }
 
+  /** The number of sign-ins waiting for a code and of accounts with wrong codes held right now. */
+  heldKeys(): number {
+    return this.challenges.size + this.failures.size
+  }
+
+  /**
+   * Drops every sign-in whose 5 minutes are over and every count of wrong
+   * codes whose 15 minutes are over. A timer does this by itself at most a
+   * minute later: a sign-in that waits for its code is held for 6 minutes at
+   * most, a count of wrong codes for 16 minutes after the first wrong code.
+   */
+  purge(now: number = Date.now()): void {
+    this.pruneChallenges(now)
+    for (const [key, entry] of this.failures) {
+      if (now - entry.firstAt > ATTEMPT_WINDOW_MS) this.failures.delete(key)
+    }
+  }
+
+  /** Stops the purge timer and forgets everything held (for a server that shuts down). */
+  close(): void {
+    this.purgeTimer.stop()
+    this.challenges.clear()
+    this.failures.clear()
+  }
+
   private pruneChallenges(now: number): void {
     for (const [key, c] of this.challenges) if (c.expiresAt <= now) this.challenges.delete(key)
   }
@@ -252,5 +287,6 @@ export class TwoStepService {
     } else {
       entry.count += 1
     }
+    this.purgeTimer.schedule()
   }
 }
