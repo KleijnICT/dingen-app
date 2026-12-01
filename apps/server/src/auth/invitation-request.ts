@@ -136,7 +136,7 @@ export class InvitationRequestService {
       name: oneLine(input.name ?? ''),
       message: plainText(input.message ?? ''),
       hasAccount: known !== undefined,
-      settingsLink: base ? `${base}/account` : null,
+      settingsLink: base ? `${base}/account?tab=admin` : null,
     })
     try {
       await this.mail.send({ to, replyTo: email, ...message })

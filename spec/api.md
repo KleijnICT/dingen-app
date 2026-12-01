@@ -1004,8 +1004,8 @@ The limits are kept in memory and start again when the server restarts.
 `Invitation request for Dingen: <email>`. The text gives the address, the
 name when there is one, a line saying so when the address already has an
 account on this server, the message with every line quoted (`> `), where
-to make an invitation, and `<DINGEN_PUBLIC_URL>/account` when the public
-address is set. In `name` every run of whitespace and control characters
+to make an invitation, and `<DINGEN_PUBLIC_URL>/account?tab=admin` (the web
+app's Administration settings) when the public address is set. In `name` every run of whitespace and control characters
 becomes one space; in `message` line breaks stay, other control characters
 are removed and more than one blank line in a row becomes one. The mail is
 English or Dutch: the language the administrator used when they saved the

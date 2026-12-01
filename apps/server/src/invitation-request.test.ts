@@ -188,7 +188,7 @@ describe('POST /api/auth/invitation-request', () => {
         '> Can I join?',
         '',
         'To invite this person, create an invitation link in Settings > Administration > Registration and send it back; a reply to this mail goes to the address above.',
-        'https://dingen.example.com/account',
+        'https://dingen.example.com/account?tab=admin',
         '',
         'This comes from the sign-in screen and was filled in by the requester; the server has not verified the address.',
       ].join('\n'),
