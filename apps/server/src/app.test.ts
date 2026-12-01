@@ -1,6 +1,8 @@
 import { SYNC_PROTOCOL } from '@dingen/core'
-import { afterAll, describe, expect, it } from 'vitest'
-import { createApp } from './app.js'
+import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { createApp, handleError } from './app.js'
 import { openDatabase } from './db.js'
 
 const database = openDatabase(':memory:')
@@ -82,5 +84,96 @@ describe('mcp', () => {
     })
     const body = (await snapshot.json()) as { entities: { data: { title?: string } }[] }
     expect(body.entities.map((e) => e.data.title)).toEqual(['Via MCP'])
+  })
+})
+
+describe('errors', () => {
+  async function agentToken(email: string): Promise<string> {
+    const reg = await app.request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: 'wachtwoord123' }),
+    })
+    // Only the first account may register here; later ones sign in to it.
+    const cookie =
+      reg.headers.get('set-cookie') ??
+      (
+        await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email, password: 'wachtwoord123' }),
+        })
+      ).headers.get('set-cookie') ??
+      ''
+    const res = await app.request('/api/agents', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        name: 'versie',
+        icon: 'bot',
+        color: 'gray',
+        grants: [{ scope: 'all', level: 'manage' }],
+      }),
+    })
+    return ((await res.json()) as { token: string }).token
+  }
+
+  it('answers an unsupported MCP protocol version with the 400 of the transport, logged as one line', async () => {
+    const token = await agentToken('mcp@test.nl')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const res = await app.request('/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${token}`,
+          'mcp-protocol-version': '2099-01-01',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      })
+      expect(res.status).toBe(400)
+      const body = (await res.json()) as { jsonrpc: string; error: { message: string } }
+      expect(body.jsonrpc).toBe('2.0')
+      expect(body.error.message).toContain('Unsupported protocol version')
+      expect(error).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledTimes(1)
+      const [line] = warn.mock.calls[0] as [unknown]
+      expect(line).toMatch(/^400 POST \/mcp: Bad Request: Unsupported protocol version/)
+      expect(String(line)).not.toContain('\n')
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
+
+  it('keeps the 500 and the stack for an unexpected error, and passes an HTTPException through', async () => {
+    const probe = new Hono()
+    probe.get('/boom', () => {
+      throw new Error('kapot')
+    })
+    probe.get('/teapot', () => {
+      throw new HTTPException(418, { message: 'thee' })
+    })
+    probe.onError(handleError)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const boom = await probe.request('/boom')
+      expect(boom.status).toBe(500)
+      expect(await boom.json()).toEqual({ error: 'internal' })
+      expect(error).toHaveBeenCalledTimes(1)
+      expect((error.mock.calls[0] as [unknown])[0]).toBeInstanceOf(Error)
+
+      const teapot = await probe.request('/teapot')
+      expect(teapot.status).toBe(418)
+      expect(await teapot.text()).toBe('thee')
+      expect(warn).toHaveBeenCalledWith('418 GET /teapot: thee')
+      expect(error).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
   })
 })
