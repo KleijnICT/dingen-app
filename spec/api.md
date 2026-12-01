@@ -997,7 +997,11 @@ cas@example.com.", and a way back to signing in.
 | 429    | `{"error":"too_many_attempts"}`           | More than 5 requests from this client address within an hour (protocol.md §10.2), or more than 20 mails from the whole server.       |
 | 502    | `{"error":"mail_failed"}`                 | The mail server refused the mail. The attempt does not count towards the limits of the address and the server; trying again is fine. |
 
-The limits are kept in memory and start again when the server restarts.
+Every request that passes the checks of 404 and 400 counts towards the
+limit of the client address, whatever its answer: a 502 still counts
+towards the limit of the client address, and so does a request for which no
+mail was sent. A request refused with 429 is not counted again. The limits
+are kept in memory and start again when the server restarts.
 
 **The mail.** Plain text, to the address the administrator chose, from
 `SMTP_FROM`, with `Reply-To` the requester's address. Subject

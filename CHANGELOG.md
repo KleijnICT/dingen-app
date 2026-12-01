@@ -14,6 +14,9 @@
   database. The answer on the sign-in screen is the same whether or not the
   address already has an account. Limits per hour: 5 requests per client
   address, 2 mails per requester address, 20 mails for the whole server.
+- A request that fails because the mail server refused the mail still counts
+  towards the limit of the client address; it does not count towards the
+  other two. The specification now says so.
 - No database migration: the address is kept with the registration mode.
 - Specification: `spec/api.md` §5.5 has the new endpoints
   (`POST /api/auth/invitation-request`, `GET` and `PUT
