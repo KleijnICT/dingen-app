@@ -3,6 +3,7 @@ import type { Db } from '../db.js'
 import { invitationRequestMail, type MailLocale, mailLocale } from '../mail/messages.js'
 import type { MailService } from '../mail/service.js'
 import { meta, users } from '../schema.js'
+import { earliest, PURGE_SLACK_MS, PurgeTimer } from './purge.js'
 
 /**
  * Asking for an invitation from the sign-in screen. The administrator chooses
@@ -24,7 +25,7 @@ const WINDOW_MS = 60 * 60 * 1000
  * hold it. Together with the hour this is the longest a client address or a
  * requester's address stays in memory: 61 minutes after the request.
  */
-export const REQUEST_PURGE_SLACK_MS = 60 * 1000
+export const REQUEST_PURGE_SLACK_MS = PURGE_SLACK_MS
 /** The longest a limiter key is kept after a request: the hour plus the slack. */
 export const REQUEST_KEPT_MS = WINDOW_MS + REQUEST_PURGE_SLACK_MS
 
@@ -98,7 +99,13 @@ export class InvitationRequestService {
   private readonly perClient = new Map<string, number[]>()
   private readonly perAddress = new Map<string, number[]>()
   private readonly all = new Map<string, number[]>()
-  private purgeTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly purgeTimer = new PurgeTimer(
+    () => {
+      const oldest = earliest(this.stores().flatMap((store) => [...store.values()].flat()))
+      return oldest === null ? null : oldest + WINDOW_MS
+    },
+    (now) => this.purge(new Date(now)),
+  )
 
   constructor(
     private readonly db: Db,
@@ -140,7 +147,7 @@ export class InvitationRequestService {
     try {
       return await this.counted(input, to, options.clientKey, now)
     } finally {
-      this.schedulePurge()
+      this.purgeTimer.schedule()
     }
   }
 
@@ -163,34 +170,12 @@ export class InvitationRequestService {
 
   /** Stops the purge timer and forgets every key (for a server that shuts down). */
   close(): void {
-    if (this.purgeTimer) clearTimeout(this.purgeTimer)
-    this.purgeTimer = null
+    this.purgeTimer.stop()
     for (const store of this.stores()) store.clear()
   }
 
   private stores(): Map<string, number[]>[] {
     return [this.perClient, this.perAddress, this.all]
-  }
-
-  /**
-   * One timer at a time: it fires when the oldest request held is an hour and
-   * the slack old, purges, and is set again while anything is left. `unref`,
-   * so it never keeps the process running.
-   */
-  private schedulePurge(): void {
-    if (this.purgeTimer) return
-    let oldest = Number.POSITIVE_INFINITY
-    for (const store of this.stores()) {
-      for (const times of store.values()) for (const at of times) oldest = Math.min(oldest, at)
-    }
-    if (oldest === Number.POSITIVE_INFINITY) return
-    const delay = Math.min(REQUEST_KEPT_MS, Math.max(0, oldest + REQUEST_KEPT_MS - Date.now()))
-    this.purgeTimer = setTimeout(() => {
-      this.purgeTimer = null
-      this.purge()
-      this.schedulePurge()
-    }, delay)
-    this.purgeTimer.unref?.()
   }
 
   private async counted(
