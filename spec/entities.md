@@ -61,7 +61,7 @@ Every entity has these fields:
 | Order        | A non-empty order key (fractional indexing, see protocol.md). Sort by `order`, then by `id`, as plain strings.                                | `a0V`                                      |
 | Status       | `open`, `completed` or `canceled`.                                                                                                            |                                            |
 | When         | An object with `kind`: `{ "kind": "inbox" }`, `{ "kind": "anytime" }`, `{ "kind": "someday" }` or `{ "kind": "date", "date": CalendarDate }`. | `{ "kind": "date", "date": "2026-03-10" }` |
-| Daypart      | `morning`, `afternoon` or `evening`. The afternoon starts at 12:00, the evening at 18:00.                                                     |                                            |
+| Daypart      | `evening`, or one of the two values that no longer mean anything: `morning` and `afternoon` (§6.1). The evening starts at 18:00.              | `evening`                                  |
 | Reminder     | `{ "daysBefore": 0 to 365, "time": TimeOfDay }`: that many days before the task's date, at that time on the device's clock.                   | `{ "daysBefore": 1, "time": "20:00" }`     |
 | ReviewEvery  | `{ "n": 1 to 999, "unit": "day" \| "week" \| "month" \| "year" }`.                                                                            | `{ "n": 2, "unit": "week" }`               |
 | Repeat       | See [Repeating tasks](#9-repeating-tasks).                                                                                                    |                                            |
@@ -133,7 +133,7 @@ A divider within a project.
 | `headingId`   | Id or null                 |         | Its heading; only with the `projectId` of that heading.                             |
 | `areaId`      | Id or null                 |         | Its area, for a task directly in an area.                                           |
 | `when`        | When                       |         | A new task is `inbox`.                                                              |
-| `daypart`     | Daypart or null            | `null`  | Only with a `when` date.                                                            |
+| `daypart`     | Daypart or null            | `null`  | `evening`: planned for the evening of its date (§6.1). Only with a `when` date.     |
 | `duration`    | integer 1 to 1440, or null | `null`  | Estimated minutes.                                                                  |
 | `reminder`    | Reminder or null           | `null`  | Only with a `when` date.                                                            |
 | `deadline`    | CalendarDate or null       |         |                                                                                     |
@@ -159,6 +159,76 @@ The exact writes for each user action are in `conformance/actions.json`.
 Data written before 1.0.0-alpha.6 can still carry the fields `evening` and
 `time` on a task. They are retired: a client must ignore them and must not
 write them.
+
+### 6.1 The evening is the only daypart
+
+A task with a date is planned for that day, or for the evening of that day
+(`daypart: "evening"`, shown as "This Evening" when the date is today).
+There is no morning and no afternoon.
+
+The field and the sync protocol did not change, so `morning` and
+`afternoon` are still valid stored values: older clients wrote them and a
+server accepts them. Every client follows two rules:
+
+- **Reading.** `morning` and `afternoon` read as `null` (no daypart)
+  everywhere a daypart is read: sections and order of a list, badges, the
+  When picker, the suggested reminder time, and what a copy or a next
+  instance starts with. Conformance: `dayparts` / `eveningOnly`.
+- **Writing.** A client writes only `evening` or `null` to `daypart`. It
+  never writes `morning` or `afternoon`: not for a new task, not for the
+  next instance of a repeating task, not for a copy, and not when a caller
+  (an old tool, an import) names them; those become `null`.
+
+Nothing is migrated and nothing is cleaned up: a task keeps a stored
+`morning` or `afternoon` until a client has a reason to write its
+`daypart`, and then writes what it reads. In particular:
+
+- Moving such a task to another date writes `daypart: null` along with
+  `when`. Setting it to the day it is already on, without a daypart, writes
+  nothing (it already reads as none).
+- Its place in Today does not change by itself. Morning and afternoon tasks
+  used to stand in groups of their own, each sorted by the Today order
+  (`todayOrder`, or `order` when that is null). They now stand among the
+  tasks of the day, sorted by that same key, so they are interleaved with
+  the tasks that never had a daypart. No `todayOrder` is rewritten.
+- A reminder is untouched. A reminder is an exact time of its own
+  (`daysBefore`, `time`) and never followed the daypart, so it goes off at
+  the same moment as before. Only the _suggested_ time for a new reminder
+  changed: 19:00 for an evening task, 09:00 for every other task (it was
+  13:00 for an afternoon task). Conformance: `dayparts` / `startTime`.
+
+### 6.2 Today and Upcoming on screen
+
+Today, top to bottom:
+
+1. The calendar events of the day, together, in the order of `eventsOnDay`
+   (all-day events and middle days first, then by time). Events are not
+   spread over parts of the day, and an evening event is not in This
+   Evening.
+2. The projects planned for today.
+3. The tasks of the day in their Today order: every task of Today that does
+   not read as `evening`.
+4. One section "This Evening" with the tasks that read as `evening`, in
+   their Today order. It only shows when it has a task (and, where a client
+   has drag and drop, while something is dragged, as a place to drop).
+
+Conformance: `today` / `todaySections` gives sections 3 and 4.
+
+Moving a task from the list of the day into This Evening writes
+`daypart: "evening"`; moving it back writes `daypart: null`; both together
+with its new Today order, and with `when` set to today when it was on an
+earlier date.
+
+The When picker offers Today and This Evening as two choices next to each
+other: Today writes today's date with `daypart: null`, This Evening writes
+today's date with `daypart: "evening"`. Choosing another date keeps a
+task's evening. A task on a later date can be planned for the evening of
+that day; it then shows a small evening mark in Upcoming and lands in This
+Evening when its day comes.
+
+Upcoming, per day: the calendar events of that day first, then the projects
+and the tasks. There are no groups within a day; an evening task carries the
+evening mark.
 
 ## 7. checklistItem
 

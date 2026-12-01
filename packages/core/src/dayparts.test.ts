@@ -1,29 +1,59 @@
 import { describe, expect, it } from 'vitest'
 import { buildSnapshot, moveFields } from './actions.js'
-import { daypartOf, daypartStartTime, upgradeTaskFields } from './dayparts.js'
+import {
+  daypartOf,
+  daypartStartTime,
+  eveningOnly,
+  isEvening,
+  upgradeTaskFields,
+} from './dayparts.js'
 import { Task } from './entities.js'
 import { newTask } from './factories.js'
 
 const DATE = { kind: 'date', date: '2026-11-20' } as const
 
+describe('eveningOnly', () => {
+  it('reads morning and afternoon as no daypart', () => {
+    expect(eveningOnly('evening')).toBe('evening')
+    expect(eveningOnly('morning')).toBeNull()
+    expect(eveningOnly('afternoon')).toBeNull()
+    expect(eveningOnly(null)).toBeNull()
+    expect(eveningOnly(undefined)).toBeNull()
+  })
+
+  it('still validates a stored morning or afternoon', () => {
+    const task = newTask({ title: 'x', when: DATE })
+    expect(Task.safeParse({ ...task, daypart: 'morning' }).success).toBe(true)
+    expect(Task.safeParse({ ...task, daypart: 'afternoon' }).success).toBe(true)
+  })
+})
+
+describe('isEvening', () => {
+  it('needs a date and the evening daypart', () => {
+    expect(isEvening({ when: DATE, daypart: 'evening' })).toBe(true)
+    expect(isEvening({ when: DATE, daypart: 'afternoon' })).toBe(false)
+    expect(isEvening({ when: DATE, daypart: null })).toBe(false)
+    expect(isEvening({ when: { kind: 'anytime' }, daypart: 'evening' })).toBe(false)
+  })
+})
+
 describe('daypartOf', () => {
-  it('uses fixed boundaries: afternoon from 12:00, evening from 18:00', () => {
-    expect(daypartOf('00:00')).toBe('morning')
-    expect(daypartOf('07:30')).toBe('morning')
-    expect(daypartOf('11:59')).toBe('morning')
-    expect(daypartOf('12:00')).toBe('afternoon')
-    expect(daypartOf('17:59')).toBe('afternoon')
+  it('is the evening from 18:00 and none before it', () => {
+    expect(daypartOf('00:00')).toBeNull()
+    expect(daypartOf('07:30')).toBeNull()
+    expect(daypartOf('12:00')).toBeNull()
+    expect(daypartOf('17:59')).toBeNull()
     expect(daypartOf('18:00')).toBe('evening')
     expect(daypartOf('23:59')).toBe('evening')
   })
 })
 
 describe('daypartStartTime', () => {
-  it('is 09:00, 13:00 or 19:00, and 09:00 without a daypart', () => {
-    expect(daypartStartTime('morning')).toBe('09:00')
-    expect(daypartStartTime('afternoon')).toBe('13:00')
+  it('is 19:00 for the evening and 09:00 for everything else', () => {
     expect(daypartStartTime('evening')).toBe('19:00')
     expect(daypartStartTime(null)).toBe('09:00')
+    expect(daypartStartTime('morning')).toBe('09:00')
+    expect(daypartStartTime('afternoon')).toBe('09:00')
   })
 })
 
@@ -46,24 +76,37 @@ describe('upgradeTaskFields (evening and time to dayparts)', () => {
     })
   })
 
-  it('keeps a morning or afternoon when evening goes off', () => {
+  it('writes nothing when evening goes off on a stored morning', () => {
     expect(upgradeTaskFields({ evening: false }, current({ daypart: 'morning' }))).toEqual({})
   })
 
-  it('turns a time into its daypart plus a reminder when there was none', () => {
+  it('turns a time into a reminder when there was none, and into the evening from 18:00', () => {
     expect(upgradeTaskFields({ time: '14:30' }, current())).toEqual({
-      daypart: 'afternoon',
       reminder: { daysBefore: 0, time: '14:30' },
+    })
+    expect(upgradeTaskFields({ time: '19:30' }, current())).toEqual({
+      daypart: 'evening',
+      reminder: { daysBefore: 0, time: '19:30' },
+    })
+  })
+
+  it('takes the evening off when the time is earlier', () => {
+    expect(upgradeTaskFields({ time: '10:00' }, current({ daypart: 'evening' }))).toEqual({
+      daypart: null,
+      reminder: { daysBefore: 0, time: '10:00' },
+    })
+  })
+
+  it('stores a morning or afternoon that comes along as none', () => {
+    expect(upgradeTaskFields({ evening: false, daypart: 'afternoon' }, current())).toEqual({
+      daypart: null,
     })
   })
 
   it('does not add a reminder when the task has one or the change sets one', () => {
     const reminder = { daysBefore: 1, time: '20:00' }
-    expect(upgradeTaskFields({ time: '08:00' }, current({ reminder }))).toEqual({
-      daypart: 'morning',
-    })
+    expect(upgradeTaskFields({ time: '08:00' }, current({ reminder }))).toEqual({})
     expect(upgradeTaskFields({ time: '08:00', reminder: null }, current())).toEqual({
-      daypart: 'morning',
       reminder: null,
     })
   })
@@ -119,20 +162,39 @@ describe('moveFields with a daypart', () => {
       checklist: [],
     })
 
-  it('sets the daypart given, keeps it when none is given, and clears it without a date', () => {
-    const task = newTask({ title: 'x', when: DATE, daypart: 'morning' })
-    expect(moveFields(ws([task]), task, { kind: 'when', when: DATE, daypart: 'evening' })).toEqual({
+  it('sets the evening, keeps it when none is given, and clears it without a date', () => {
+    const task = newTask({ title: 'x', when: DATE, daypart: 'evening' })
+    expect(moveFields(ws([task]), task, { kind: 'when', when: DATE, daypart: null })).toEqual({
       when: DATE,
-      daypart: 'evening',
+      daypart: null,
     })
     expect(moveFields(ws([task]), task, { kind: 'when', when: DATE })).toEqual({})
     const other = { kind: 'date', date: '2026-11-21' } as const
     expect(moveFields(ws([task]), task, { kind: 'when', when: other })).toEqual({
       when: other,
-      daypart: 'morning',
+      daypart: 'evening',
     })
     expect(
       moveFields(ws([task]), task, { kind: 'when', when: { kind: 'anytime' }, daypart: 'evening' }),
     ).toEqual({ when: { kind: 'anytime' }, daypart: null })
+  })
+
+  it('reads a stored morning as none and never writes it again', () => {
+    const task = newTask({ title: 'x', when: DATE, daypart: 'morning' })
+    // Already "no daypart": nothing to do.
+    expect(moveFields(ws([task]), task, { kind: 'when', when: DATE, daypart: null })).toEqual({})
+    expect(moveFields(ws([task]), task, { kind: 'when', when: DATE, daypart: 'evening' })).toEqual({
+      when: DATE,
+      daypart: 'evening',
+    })
+    const other = { kind: 'date', date: '2026-11-21' } as const
+    expect(moveFields(ws([task]), task, { kind: 'when', when: other })).toEqual({
+      when: other,
+      daypart: null,
+    })
+    // A target that still names the afternoon lands as none.
+    expect(
+      moveFields(ws([task]), task, { kind: 'when', when: other, daypart: 'afternoon' }),
+    ).toEqual({ when: other, daypart: null })
   })
 })

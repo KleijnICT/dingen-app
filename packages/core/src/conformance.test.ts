@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as actions from './actions.js'
 import { type CalendarEvent, eventSpan, eventsOnDay } from './calendar.js'
 import { addDays, addMonths, addYears, dayOfMonth, daysBetween, weekdayOf } from './dates.js'
-import { daypartOf, daypartStartTime } from './dayparts.js'
+import { daypartOf, daypartStartTime, eveningOnly } from './dayparts.js'
 import { fitsDuration, formatDuration, parseDuration, totalDuration } from './duration.js'
 import {
   type Area,
@@ -40,7 +40,7 @@ import { searchWorkspace } from './search.js'
 import { applyChange, type EntityRecord } from './sync.js'
 import { normalizeTagTitle, sameTagTitle } from './tags.js'
 import { deleteTag, nameIssue, openTaskCounts, tagTree, validParents } from './tagTree.js'
-import { eventsByDaypart, newInToday, nextWeek, tasksByDaypart } from './today.js'
+import { newInToday, nextWeek, todaySections } from './today.js'
 import * as views from './views.js'
 
 /**
@@ -55,7 +55,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 4
+const CONFORMANCE_VERSION = 5
 
 const DIR = '../../../spec/conformance'
 
@@ -803,19 +803,31 @@ suite(
 
 // --- dayparts, duration, tags, reminders ---
 
-suite('dayparts', 'Parts of the day.', (add) => {
-  for (const time of ['00:00', '08:59', '11:59', '12:00', '13:30', '17:59', '18:00', '23:59']) {
-    add(`the daypart of ${time}`, 'daypartOf', { time }, daypartOf(time))
-  }
-  for (const daypart of ['morning', 'afternoon', 'evening', null] as (Daypart | null)[]) {
-    add(
-      `the start of ${daypart ?? 'no daypart'}`,
-      'startTime',
-      { daypart },
-      daypartStartTime(daypart),
-    )
-  }
-})
+suite(
+  'dayparts',
+  'The evening, the one part of the day; morning and afternoon read as none.',
+  (add) => {
+    for (const daypart of ['morning', 'afternoon', 'evening', null] as (Daypart | null)[]) {
+      add(
+        `${daypart ?? 'no daypart'} reads as ${eveningOnly(daypart) ?? 'none'}`,
+        'eveningOnly',
+        { daypart },
+        eveningOnly(daypart),
+      )
+    }
+    for (const time of ['00:00', '08:59', '11:59', '12:00', '13:30', '17:59', '18:00', '23:59']) {
+      add(`the daypart of ${time}`, 'daypartOf', { time }, daypartOf(time))
+    }
+    for (const daypart of ['morning', 'afternoon', 'evening', null] as (Daypart | null)[]) {
+      add(
+        `the start of ${daypart ?? 'no daypart'}`,
+        'startTime',
+        { daypart },
+        daypartStartTime(daypart),
+      )
+    }
+  },
+)
 
 suite('duration', 'Estimated duration in minutes.', (add) => {
   for (const minutes of [1, 5, 59, 60, 61, 90, 120, 125, 605, 1440]) {
@@ -1820,6 +1832,11 @@ suite(
       },
     )
     run(
+      'a change that names the morning is written as no daypart, on the template too',
+      daily({ daypart: 'evening' }),
+      { kind: 'changeTask', taskId: T(2), fields: { daypart: 'morning' } },
+    )
+    run(
       'move an instance to Someday: its daypart and reminder go, the template keeps them',
       daily(),
       { kind: 'changeTask', taskId: T(2), fields: { when: { kind: 'someday' } } },
@@ -1889,18 +1906,21 @@ suite(
     move('from a project to an area', T(2), { kind: 'area', areaId: A1 })
     move('from an area to a project: the date stays', T(4), { kind: 'project', projectId: P1 })
     move('to the area it is already in', T(4), { kind: 'area', areaId: A1 })
-    move('to another date: the daypart stays', T(4), { kind: 'when', when: on('2026-03-12') })
-    move('to the same date with another daypart', T(4), {
+    move('a stored afternoon to another date: written as no daypart', T(4), {
+      kind: 'when',
+      when: on('2026-03-12'),
+    })
+    move('to the same date for the evening', T(4), {
       kind: 'when',
       when: on(TODAY),
       daypart: 'evening',
     })
-    move('to the same date without a daypart', T(4), {
+    move('a stored afternoon to the same date without a daypart: nothing changes', T(4), {
       kind: 'when',
       when: on(TODAY),
       daypart: null,
     })
-    move('to the same date and daypart', T(4), { kind: 'when', when: on(TODAY) })
+    move('to the same date, keeping its own', T(4), { kind: 'when', when: on(TODAY) })
     move('to Someday: daypart and reminder are cleared', T(4), {
       kind: 'when',
       when: { kind: 'someday' },
@@ -1910,7 +1930,27 @@ suite(
       when: { kind: 'inbox' },
     })
     move('an Inbox task to the Inbox', T(1), { kind: 'when', when: { kind: 'inbox' } })
-    move('an Inbox task to today', T(1), { kind: 'when', when: on(TODAY), daypart: 'morning' })
+    move('an Inbox task to today, naming the morning: no daypart', T(1), {
+      kind: 'when',
+      when: on(TODAY),
+      daypart: 'morning',
+    })
+    move('an Inbox task to this evening', T(1), {
+      kind: 'when',
+      when: on(TODAY),
+      daypart: 'evening',
+    })
+    const tonight = world({ tasks: [task(1, { when: on(TODAY), daypart: 'evening' })] })
+    run('move: an evening task to another date keeps the evening', tonight, {
+      kind: 'moveTask',
+      taskId: T(1),
+      target: { kind: 'when', when: on('2026-03-12') },
+    })
+    run('move: an evening task to the day (out of This Evening)', tonight, {
+      kind: 'moveTask',
+      taskId: T(1),
+      target: { kind: 'when', when: on(TODAY), daypart: null },
+    })
     move('out of every list', T(2), { kind: 'none' })
     move('out of every list when it has none', T(1), { kind: 'none' })
 
@@ -2273,7 +2313,7 @@ suite(
 
 suite(
   'today',
-  "Today's layout: daypart groups with calendar events, Next week, and what is new in Today.",
+  "Today's layout: the events of the day, the tasks of the day and This Evening; Next week, and what is new in Today.",
   (add) => {
     for (const date of [
       '2026-03-09',
@@ -2292,17 +2332,19 @@ suite(
       { id: id('task', 1), daypart: 'evening' as const },
       { id: id('task', 2), daypart: null },
       { id: id('task', 3), daypart: 'morning' as const },
-      { id: id('task', 4), daypart: null },
+      { id: id('task', 4), daypart: 'afternoon' as const },
       { id: id('task', 5), daypart: 'evening' as const },
+      { id: id('task', 6), daypart: null },
     ]
-    const groupIds = (g: Record<string, { id: string }[]>) =>
+    const sectionIds = (g: Record<string, { id: string }[]>) =>
       Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.map((x) => x.id)]))
     add(
-      'tasks per daypart, in the order given',
-      'tasksByDaypart',
+      'the tasks of the day and This Evening, in the order given; morning and afternoon are of the day',
+      'todaySections',
       { tasks },
-      groupIds(tasksByDaypart(tasks)),
+      sectionIds({ ...todaySections(tasks) }),
     )
+    add('no tasks: two empty sections', 'todaySections', { tasks: [] }, { ...todaySections([]) })
 
     const C = '00000000000000000000000C01'
     const ev = (
@@ -2363,12 +2405,6 @@ suite(
       'eventsOnDay',
       { events, date: TODAY },
       eventIds(eventsOnDay(events, TODAY)),
-    )
-    add(
-      'events per daypart',
-      'eventsByDaypart',
-      { events, date: TODAY },
-      groupIds(eventsByDaypart(events, TODAY)),
     )
 
     const onDate = (n: number, date: string, fields: Partial<Task> = {}) =>

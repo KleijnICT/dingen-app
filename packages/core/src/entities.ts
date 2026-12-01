@@ -183,7 +183,11 @@ export const Reminder = z.object({
 })
 export type Reminder = z.infer<typeof Reminder>
 
-/** Part of the day a task is planned for (plan 25); see dayparts.ts for the boundaries. */
+/**
+ * Part of the day a task is planned for. Only `evening` means something
+ * ("This Evening"); `morning` and `afternoon` are still valid stored values
+ * from older clients, read as no daypart and never written (dayparts.ts).
+ */
 export const Daypart = z.enum(['morning', 'afternoon', 'evening'])
 export type Daypart = z.infer<typeof Daypart>
 

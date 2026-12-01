@@ -1,4 +1,5 @@
 import { addDays, addMonths, addYears, dayOfMonth, weekdayOf } from './dates.js'
+import { eveningOnly } from './dayparts.js'
 import type { CalendarDate, ChecklistItem, Repeat, Task } from './entities.js'
 import { ulid } from './ids.js'
 import { compareOrder } from './order.js'
@@ -102,6 +103,8 @@ export function instanceOf(
     templateId: template.id,
     when: { kind: 'date', date },
     deadline: deadlineDays === null ? null : addDays(date, deadlineDays),
+    // A stored morning or afternoon is not written again (see `eveningOnly`).
+    daypart: eveningOnly(template.daypart),
     order,
     todayOrder: null,
   }

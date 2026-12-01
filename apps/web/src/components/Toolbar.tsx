@@ -214,8 +214,9 @@ function SelectionBar({ count, list }: { count: number; list: TaskList }) {
 }
 
 /**
- * When for one or more tasks. With several, picking a date keeps each task's own daypart
- * and picking a daypart sets it for all. Time and reminder only for a single task.
+ * When for one or more tasks. With several, picking a later date keeps each task's own
+ * evening; Today, This Evening and the Evening switch set it for all. Reminder only for a
+ * single task.
  */
 function WhenPopup({ tasks, onDone }: { tasks: Task[]; onDone: () => void }) {
   const t = useT()

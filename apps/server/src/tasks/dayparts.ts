@@ -17,8 +17,9 @@ import { SyncService } from '../sync.js'
  * protocol 3. Per live task:
  *
  * 1. `evening: true` → daypart evening.
- * 2. A `time` → the daypart it falls in; a task without a reminder gets one
- *    at that time on the day itself, so no notification gets lost. Existing
+ * 2. A `time` → the evening daypart from 18:00 (there is no morning or
+ *    afternoon any more); a task without a reminder gets one at that time on
+ *    the day itself, so no notification gets lost. Existing
  *    reminders stay as they are, so they go off at the same moment.
  * 3. `evening` and `time` go (`duration` is null by default).
  *

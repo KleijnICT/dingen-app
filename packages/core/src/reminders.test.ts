@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildSnapshot, commitTask, setRepeat, toggleTask, type Writer } from './actions.js'
+import {
+  buildSnapshot,
+  commitTask,
+  duplicateTask,
+  setRepeat,
+  toggleTask,
+  type Writer,
+} from './actions.js'
 import { type Entity, type EntityType, Task, validateChangeFields } from './entities.js'
 import { newTask } from './factories.js'
 import { createClock } from './hlc.js'
@@ -192,7 +199,7 @@ describe('with the actions', () => {
     // Setting them on the instance mirrors them to the template.
     const instance = m.byId.get(task.id) as Task
     commitTask(m.w, m.snapshot(), instance, {
-      daypart: 'morning',
+      daypart: 'evening',
       duration: 45,
       ...reminderFields(instance, { daysBefore: 0, time: '07:45' }),
     })
@@ -201,9 +208,43 @@ describe('with the actions', () => {
       (t) => t.templateId !== null && t.id !== task.id && t.status === 'open',
     )
     expect(next?.when).toEqual({ kind: 'date', date: '2026-11-12' })
-    expect(next?.daypart).toBe('morning')
+    expect(next?.daypart).toBe('evening')
     expect(next?.duration).toBe(45)
     expect(next?.reminder).toEqual({ daysBefore: 0, time: '07:45' })
+  })
+
+  it('never writes a morning or afternoon again', () => {
+    const daily = {
+      unit: 'day',
+      every: 1,
+      basis: 'schedule',
+      weekdays: [],
+      start: TODAY,
+      until: null,
+      deadlineDays: null,
+    } as const
+    // A change that still names the morning lands as none, on the template too.
+    const task = dated({ when: { kind: 'date', date: TODAY }, daypart: 'evening' })
+    const m = memory([task])
+    setRepeat(m.w, m.snapshot(), task, daily)
+    commitTask(m.w, m.snapshot(), m.byId.get(task.id) as Task, { daypart: 'morning' })
+    expect([...m.byId.values()].map((t) => t.daypart)).toEqual([null, null])
+
+    // A task that has a stored afternoon: its repeating task, the next
+    // occurrence and a copy all start without a daypart.
+    const old = dated({ when: { kind: 'date', date: TODAY }, daypart: 'afternoon' })
+    const n = memory([old])
+    setRepeat(n.w, n.snapshot(), old, daily)
+    const template = [...n.byId.values()].find((t) => t.repeat !== null)
+    expect(template?.daypart).toBeNull()
+    const copy = duplicateTask(n.w, n.snapshot(), n.byId.get(old.id) as Task)
+    expect(copy.daypart).toBeNull()
+    toggleTask(n.w, n.snapshot(), n.byId.get(old.id) as Task)
+    const next = [...n.byId.values()].find(
+      (t) => t.templateId === template?.id && t.id !== old.id && t.status === 'open',
+    )
+    expect(next?.when).toEqual({ kind: 'date', date: '2026-11-12' })
+    expect(next?.daypart).toBeNull()
   })
 
   it('moving an occurrence to Anytime does not clear the daypart of later ones', () => {

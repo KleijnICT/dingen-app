@@ -16,8 +16,8 @@ structure: the user trusts the app because every task is filed the same way.
   once it has a project or area (which makes an Inbox task Anytime); one with
   a date but no list also shows on that date in Today and Upcoming.
 - **Today**: tasks with a when-date of today or earlier, or a deadline of
-  today or earlier, grouped by daypart: first the tasks without one, then
-  Morning, Afternoon and Evening.
+  today or earlier: first the tasks of the day, then those planned for This
+  Evening.
 - **Upcoming**: tasks with a when-date or deadline in the future.
 - **Anytime**: tasks without a date that can be done now.
 - **Someday**: ideas without commitment. No dates.
@@ -39,14 +39,15 @@ structure: the user trusts the app because every task is filed the same way.
 - **deadline** is a hard date with consequences. Set it only when there is one.
 - No date is the default. A wished-for date clutters Today; only set one when
   the user names it or there is a real deadline.
-- **daypart** plans a task with a date for the `morning`, `afternoon` (from
-  12:00) or `evening` (from 18:00) of that day; `null` for none. A task has
-  no exact time of day. Set a daypart only when the user names a part of the
-  day ("tonight", "Friday afternoon").
+- **daypart** `evening` plans a task with a date for the evening of that day
+  (This Evening when that is today); `null` for none. There is no morning or
+  afternoon: those values are still accepted but stored as none. A task has
+  no exact time of day. Set the evening only when the user names it
+  ("tonight", "Friday evening").
 - **reminder** is the one exact time: a notification on the when-date or an
-  earlier day ("call at 14:30" is a daypart afternoon plus a reminder at
-  14:30; "remind me the evening before" is a reminder on the day before). Set
-  one only when the user names a time or asks to be reminded.
+  earlier day ("call at 14:30" is a reminder at 14:30; "remind me the evening
+  before" is a reminder on the day before). Set one only when the user names
+  a time or asks to be reminded.
 - **duration** is an optional estimate in whole minutes (5, 15, 30, 60, 120 or
   any other, up to 1440). Set it when the user gives one ("takes ten
   minutes"); do not guess. It helps to pick work that fits: `list_tasks` with
@@ -166,8 +167,8 @@ How to guide a review:
   `update_task` takes the same fields; `null` clears them. Moving a task to a
   list without a date clears its daypart and reminder.
 - `evening` and `time` are deprecated and will go: they still work for now
-  (`evening: true` is the evening daypart, a `time` becomes its daypart plus a
-  reminder at that time), but use `daypart` and `reminder` instead.
+  (`evening: true` is the evening daypart, a `time` becomes a reminder at
+  that time, and the evening daypart from 18:00), but use `daypart` and `reminder` instead.
 - `update_task` with `checklist` replaces the whole checklist; pass existing
   item ids to keep them. `repeat: null` stops repeating.
 - `complete_project` hides the project's open tasks from the lists; it can be

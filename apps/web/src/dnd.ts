@@ -1,4 +1,4 @@
-import type { Area, ChecklistItem, Daypart, Project, Task } from '@dingen/core'
+import type { Area, ChecklistItem, Project, Task } from '@dingen/core'
 import { orderBetween, ordersBetween, placeAt, placeBlockAt, views } from '@dingen/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import type { ListId } from './lists.js'
@@ -26,10 +26,10 @@ export interface TaskGroupInfo {
   /** Which order the group is sorted by; Today has its own. */
   orderField?: 'order' | 'todayOrder'
   /**
-   * Landing here also plans the task for today in this daypart (null: none);
-   * Today by project has a group per project within each daypart.
+   * Landing here also plans the task for today: for this evening, or (null) for
+   * the day; Today by project has a group per project within each of the two.
    */
-  daypart?: Daypart | null | undefined
+  daypart?: 'evening' | null | undefined
 }
 
 function orderKey(group: TaskGroupInfo): (task: Task) => string {
@@ -160,7 +160,7 @@ function dropTask(
 
 /**
  * Lands dragged tasks in a group with the given orders: tasks from elsewhere also take on
- * what the group means (its project, area, date or daypart); tasks already in it only move.
+ * what the group means (its project, area, date or evening); tasks already in it only move.
  */
 function landTasks(
   engine: SyncEngine,

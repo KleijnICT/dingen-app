@@ -927,14 +927,17 @@ button.link.danger {
 .chip.date {
   padding: var(--space-1) var(--row-x);
 }
-/* The daypart under a date in the When picker. */
+/* Evening, the one switch under a later date in the When picker. */
 .daypart-picker {
-  border: 0;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.when-picker button.chip,
+.daypart-picker .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* --- Structure: sidebar tree --- */
@@ -1032,7 +1035,7 @@ button.link.danger {
   color: var(--fg);
 }
 
-/* --- Dayparts in Today --- */
+/* --- This Evening in Today --- */
 .daypart-title {
   display: flex;
   align-items: baseline;
@@ -1057,7 +1060,18 @@ button.link.danger {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.daypart-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.daypart-icon {
+  color: var(--evening);
+}
 .meta-daypart {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--muted);
   white-space: nowrap;
 }

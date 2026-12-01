@@ -1,13 +1,15 @@
-import type { Task } from '@dingen/core'
+import { isEvening, type Task } from '@dingen/core'
 import { useT } from '../i18n/index.js'
+import { MoonIcon } from './Icons.js'
 
-/** The daypart of a dated task, small in its row ("afternoon"); nothing without one. */
+/** The small evening mark of a dated task in its row; nothing for the rest. */
 export function DaypartBadge({ task }: { task: Pick<Task, 'when' | 'daypart'> }) {
   const t = useT()
-  if (task.when.kind !== 'date' || task.daypart === null) return null
+  if (!isEvening(task)) return null
   return (
-    <span className="meta-daypart" title={t('daypart.label')}>
-      {t(`daypart.${task.daypart}`).toLocaleLowerCase()}
+    <span className="meta-daypart">
+      <MoonIcon size={12} />
+      {t('daypart.evening').toLocaleLowerCase()}
     </span>
   )
 }

@@ -12,6 +12,7 @@ import {
   deleteArea,
   deleteProject,
   deleteTask,
+  eveningOnly,
   fitsDuration,
   type Heading,
   levelFor,
@@ -93,7 +94,7 @@ const ChecklistInput = z
 const DaypartInput = z
   .enum(['morning', 'afternoon', 'evening'])
   .describe(
-    "Part of the day the task is planned for: 'morning', 'afternoon' (from 12:00) or 'evening' (from 18:00); null for none. Needs a date in `when`. A task has no exact time; for a notification at an exact time use `reminder`.",
+    "'evening' plans the task for the evening of its date (This Evening when that is today); null for none. Needs a date in `when`. 'morning' and 'afternoon' are still accepted from old callers but no longer exist: they are stored as null. A task has no exact time; for a notification at an exact time use `reminder`.",
   )
 const DurationInput = z
   .number()
@@ -110,7 +111,7 @@ const TimeInput = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time HH:MM')
   .describe(
-    'Deprecated, use `daypart` and `reminder`: a time HH:MM becomes the daypart it falls in and, without a reminder, a reminder at that time. Needs a date in `when`.',
+    'Deprecated, use `daypart` and `reminder`: a time HH:MM from 18:00 becomes the evening daypart (an earlier time none) and, without a reminder, a reminder at that time. Needs a date in `when`.',
   )
 const ReminderInput = z
   .string()
@@ -310,7 +311,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Create a task',
       description:
-        'Creates a task. Without a project or area it lands in the Inbox, which is where capture belongs; it stays there (and with a date also shows on that date) until it has a project or area. Tags must exist unless createTags is true. With a date, `daypart` plans it for the morning, afternoon or evening; `duration` is the estimate in minutes.',
+        'Creates a task. Without a project or area it lands in the Inbox, which is where capture belongs; it stays there (and with a date also shows on that date) until it has a project or area. Tags must exist unless createTags is true. With a date, `daypart` evening plans it for that evening; `duration` is the estimate in minutes.',
       inputSchema: {
         title: z.string().min(1),
         notes: z.string().default(''),
@@ -1016,8 +1017,9 @@ function parseWhen(input: string, today: string): When {
  * Daypart and reminder from tool input, as task fields; needs a date.
  * `evening` and `time` are the deprecated fields from before dayparts
  * (plan 25), converted as for an old client: evening is the evening daypart,
- * a time gives its daypart and, without a reminder, a reminder at that time.
- * An explicit `daypart` or `reminder` wins over them.
+ * a time from 18:00 gives the evening and, without a reminder, a reminder at
+ * that time. An explicit `daypart` or `reminder` wins over them. A `daypart`
+ * of morning or afternoon is accepted and stored as none.
  */
 function scheduleInput(
   task: Task,
@@ -1054,14 +1056,14 @@ function scheduleInput(
     reminder = { daysBefore, time }
   }
   const legacy: Record<string, unknown> = {}
-  if (input.daypart !== undefined) legacy.daypart = input.daypart
+  if (input.daypart !== undefined) legacy.daypart = eveningOnly(input.daypart)
   if (input.evening !== undefined) legacy.evening = input.evening
   if (input.time) legacy.time = input.time
   if (reminder !== undefined) legacy.reminder = reminder
   const fields = { ...upgradeTaskFields(legacy, { ...task }) }
   if ('reminder' in fields && sameReminder(fields.reminder as Reminder | null, task.reminder))
     delete fields.reminder
-  if ('daypart' in fields && fields.daypart === task.daypart) delete fields.daypart
+  if ('daypart' in fields && fields.daypart === eveningOnly(task.daypart)) delete fields.daypart
   return fields
 }
 
@@ -1094,7 +1096,7 @@ function taskRow(ws: Snapshot, t: Task) {
     title: t.title,
     status: t.status,
     when: describeWhen(t.when),
-    ...(t.daypart ? { daypart: t.daypart } : {}),
+    ...(eveningOnly(t.daypart) ? { daypart: 'evening' } : {}),
     ...(t.duration ? { duration: t.duration } : {}),
     ...(t.reminder && t.when.kind === 'date'
       ? { reminder: `${addDays(t.when.date, -t.reminder.daysBefore)} ${t.reminder.time}` }

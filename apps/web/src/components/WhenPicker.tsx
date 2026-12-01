@@ -1,6 +1,7 @@
-import { DAYPARTS, type Daypart, type When } from '@dingen/core'
-import { whenOptions } from '../dayparts.js'
+import type { Daypart, When } from '@dingen/core'
+import { eveningOnly, whenOptions } from '../dayparts.js'
 import { useT } from '../i18n/index.js'
+import { MoonIcon } from './Icons.js'
 import { SheetSection } from './Menu.js'
 
 interface Props {
@@ -8,20 +9,21 @@ interface Props {
   daypart: Daypart | null
   today: string
   /**
-   * A choice. `close` is false after a date, so a daypart can still be picked
-   * underneath; a daypart or anything without a date closes the picker.
+   * A choice. `close` is false after a later date, so Evening can still be
+   * picked underneath; anything else closes the picker.
    */
-  onChange: (when: When, daypart: Daypart | null, close: boolean) => void
-  /** Projects have no Inbox and no daypart. */
+  onChange: (when: When, daypart: 'evening' | null, close: boolean) => void
+  /** Projects have no Inbox and no evening. */
   forProject?: boolean
   /** Leave out the When heading where the sheet already says When (a menu's panel). */
   untitled?: boolean
 }
 
 /**
- * The one way to plan: Inbox, Today, Tomorrow, Next week, Anytime, Someday or
- * a date, and under a date the daypart (none, morning, afternoon, evening).
- * Moving to a date keeps the daypart; without a date there is none.
+ * The one way to plan: Inbox, Today, This Evening, Tomorrow, Next week,
+ * Anytime, Someday or a date. Today and This Evening are the two choices for
+ * today; under a later date one switch plans the task for that evening.
+ * Moving to another date keeps the evening; without a date there is none.
  */
 export function WhenPicker({
   when,
@@ -33,19 +35,23 @@ export function WhenPicker({
 }: Props) {
   const t = useT()
   const date = when.kind === 'date' ? when.date : null
+  const evening = eveningOnly(daypart)
 
   return (
     <div className="when-picker-wrap">
       <SheetSection inset title={untitled ? undefined : t('when.label')}>
         <fieldset className="when-picker" aria-label={t('when.label')}>
-          {whenOptions(when, today, forProject).map((o) => (
+          {whenOptions(when, today, forProject, daypart).map((o) => (
             <button
               type="button"
               key={o.key}
               className={`chip ${o.active ? 'active' : ''}`}
               aria-pressed={o.active}
-              onClick={() => onChange(o.when, o.when.kind === 'date' ? daypart : null, o.close)}
+              onClick={() =>
+                onChange(o.when, o.daypart === undefined ? evening : o.daypart, o.close)
+              }
             >
+              {o.key === 'evening' && <MoonIcon size={14} />}
               {t(`when.${o.key}`)}
             </button>
           ))}
@@ -55,28 +61,33 @@ export function WhenPicker({
             value={date ?? ''}
             min={today}
             onChange={(e) => {
-              if (e.target.value)
-                onChange({ kind: 'date', date: e.target.value }, daypart, forProject)
+              if (e.target.value) {
+                const picked = e.target.value
+                // Today from the calendar is plain Today, as the Today choice is.
+                onChange(
+                  { kind: 'date', date: picked },
+                  picked > today ? evening : null,
+                  forProject || picked <= today,
+                )
+              }
             }}
             aria-label={t('when.pickDate')}
           />
         </fieldset>
       </SheetSection>
-      {date !== null && !forProject && (
-        <SheetSection inset title={t('daypart.label')}>
-          <fieldset className="daypart-picker" aria-label={t('daypart.label')}>
-            {[null, ...DAYPARTS].map((part) => (
-              <button
-                type="button"
-                key={part ?? 'none'}
-                className={`chip small ${daypart === part ? 'active' : ''}`}
-                aria-pressed={daypart === part}
-                onClick={() => onChange(when, part, true)}
-              >
-                {t(`daypart.${part ?? 'none'}`)}
-              </button>
-            ))}
-          </fieldset>
+      {date !== null && date > today && !forProject && (
+        <SheetSection inset>
+          <div className="daypart-picker">
+            <button
+              type="button"
+              className={`chip small ${evening ? 'active' : ''}`}
+              aria-pressed={evening !== null}
+              onClick={() => onChange(when, evening ? null : 'evening', true)}
+            >
+              <MoonIcon size={14} />
+              {t('daypart.evening')}
+            </button>
+          </div>
         </SheetSection>
       )}
     </div>

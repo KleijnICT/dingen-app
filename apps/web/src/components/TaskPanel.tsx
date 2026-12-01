@@ -1,5 +1,5 @@
 import type { Task } from '@dingen/core'
-import { views } from '@dingen/core'
+import { isEvening, views } from '@dingen/core'
 import { ChevronLeft, Copy, FolderPlus, Plus, Trash2, X } from 'lucide-react'
 import {
   createContext,
@@ -723,14 +723,13 @@ function TaskEditor({ task, mode, headActions, onClose, onNext, onToggle, onOpen
   )
 }
 
-/** "Today", "Friday · afternoon", "Someday": the When of a task in a few words. */
+/** "Today", "This Evening", "Friday · evening", "Someday": the When of a task in a few words. */
 export function whenText(task: Task, today: string, t: ReturnType<typeof useT>): string {
-  const base =
-    task.when.kind === 'date' && task.when.date <= today
-      ? t('when.today')
-      : describeWhen(task.when, today)
+  const isToday = task.when.kind === 'date' && task.when.date <= today
+  if (isToday) return t(isEvening(task) ? 'when.evening' : 'when.today')
+  const base = describeWhen(task.when, today)
   const text = base.charAt(0).toLocaleUpperCase() + base.slice(1)
-  return task.daypart ? `${text} · ${t(`daypart.${task.daypart}`).toLocaleLowerCase()}` : text
+  return isEvening(task) ? `${text} · ${t('daypart.evening').toLocaleLowerCase()}` : text
 }
 
 interface RowProps {

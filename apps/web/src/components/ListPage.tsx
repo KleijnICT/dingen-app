@@ -1,4 +1,4 @@
-import { type Daypart, type Project, type Task, views } from '@dingen/core'
+import { type Project, type Task, views } from '@dingen/core'
 import { Focus } from 'lucide-react'
 import { useState } from 'react'
 import { filterAreas, filterByArea, setTodayArea, useTodayArea } from '../areaFilter.js'
@@ -137,7 +137,7 @@ export function ListPage({
     tasks: Task[],
     orderField: TaskGroupInfo['orderField'] = 'order',
     showCaption?: boolean,
-    daypart?: Daypart | null,
+    daypart?: 'evening' | null,
   ) => (
     <TaskGroup
       group={{ key: `${list.id}:${key}`, target, orderField, daypart } satisfies TaskGroupInfo}
