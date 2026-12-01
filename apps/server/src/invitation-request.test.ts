@@ -354,6 +354,28 @@ describe('POST /api/auth/invitation-request', () => {
     expect(outbox).toHaveLength(1)
   })
 
+  it('counts a failed mail towards the limit of the client address', async () => {
+    const broken = { on: true }
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { setAddress, ask, outbox } = await setup({ broken })
+    await setAddress('invites@example.com')
+    // One client: a 502, then mails that go out, until its five requests are used.
+    expect((await ask({ email: 'p0@example.com' })).status).toBe(502)
+    broken.on = false
+    for (let i = 1; i < REQUEST_PER_CLIENT; i++) {
+      expect((await ask({ email: `p${i}@example.com` })).status).toBe(200)
+    }
+    expect((await ask({ email: 'one-more@example.com' })).status).toBe(429)
+    expect(outbox).toHaveLength(REQUEST_PER_CLIENT - 1)
+    // Invalid bodies and refused requests did not use anything up: another client still has five.
+    for (let i = 0; i < 3; i++)
+      expect((await ask({ email: 'nope' }, '203.0.113.9')).status).toBe(400)
+    for (let i = 0; i < REQUEST_PER_CLIENT; i++) {
+      expect((await ask({ email: `q${i}@example.com` }, '203.0.113.9')).status).toBe(200)
+    }
+    expect((await ask({ email: 'q9@example.com' }, '203.0.113.9')).status).toBe(429)
+  })
+
   it('stores nothing about a request', async () => {
     const { setAddress, ask, db } = await setup()
     await setAddress('invites@example.com')
