@@ -112,7 +112,10 @@ export function createApp(deps: AppDeps) {
   const agents = new AgentService(deps.db)
   const issuer = oauthIssuer(deps.publicUrl)
   const oauth = issuer
-    ? new OAuthService(deps.db, agents, { issuer, fetchDocument: deps.fetchDocument ?? fetchDocument })
+    ? new OAuthService(deps.db, agents, {
+        issuer,
+        fetchDocument: deps.fetchDocument ?? fetchDocument,
+      })
     : undefined
   // First, for every path (API and web app): only does something on the ingress listener.
   app.use('*', ingressGate(auth, deps.ingressTrusted ?? [SUPERVISOR_ADDRESS]))

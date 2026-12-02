@@ -4,8 +4,8 @@ import { requireSession } from '../auth/middleware.js'
 import type { AppEnv } from '../env.js'
 import type { oauthLimits } from '../oauth/limits.js'
 import { allowedRedirect, type OAuthService, SCOPE } from '../oauth/service.js'
-import { clientKey } from './auth.js'
 import { AgentBody, unknownGrant } from './agents.js'
+import { clientKey } from './auth.js'
 
 /**
  * OAuth for the MCP server (spec/mcp-oauth-draft.md): the metadata, the
@@ -56,7 +56,8 @@ function noStore(c: Ctx): void {
 /** A plain error page for an authorization request that cannot be sent back. */
 function errorPage(c: Ctx, problem: string): Response {
   const text: Record<string, string> = {
-    unknown_client: 'This app is not known to this Dingen server, or its description could not be read.',
+    unknown_client:
+      'This app is not known to this Dingen server, or its description could not be read.',
     invalid_redirect_uri: 'The address this app wants the answer sent to is not one it registered.',
     too_many_requests: 'Too many sign-in attempts from this address. Try again later.',
   }
@@ -113,7 +114,8 @@ export function oauthRoutes(oauth: OAuthService, limits: Limits) {
     if (query.client_id?.startsWith('https://') && !limits.documents.allow('server'))
       return errorPage(c, 'too_many_requests')
     const result = await oauth.authorize(query)
-    if (result.ok) return c.redirect(`${CONSENT_PATH}?request=${encodeURIComponent(result.request.id)}`, 302)
+    if (result.ok)
+      return c.redirect(`${CONSENT_PATH}?request=${encodeURIComponent(result.request.id)}`, 302)
     if ('redirect' in result) return c.redirect(result.redirect, 302)
     return errorPage(c, result.page)
   })
@@ -139,9 +141,13 @@ export function oauthRoutes(oauth: OAuthService, limits: Limits) {
     const parsed = Registration.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return c.json({ error: 'invalid_client_metadata' }, 400)
     const input = parsed.data
-    if (!input.redirect_uris.every(allowedRedirect)) return c.json({ error: 'invalid_redirect_uri' }, 400)
+    if (!input.redirect_uris.every(allowedRedirect))
+      return c.json({ error: 'invalid_redirect_uri' }, 400)
     if (input.token_endpoint_auth_method && input.token_endpoint_auth_method !== 'none')
-      return c.json({ error: 'invalid_client_metadata', error_description: 'Only public clients (none)' }, 400)
+      return c.json(
+        { error: 'invalid_client_metadata', error_description: 'Only public clients (none)' },
+        400,
+      )
     const name = input.client_name ?? new URL(input.redirect_uris[0] as string).host
     const client = oauth.register({ name, redirectUris: input.redirect_uris })
     if (client === 'too_many') return c.json({ error: 'slow_down' }, 429)
@@ -188,7 +194,8 @@ export function oauthRoutes(oauth: OAuthService, limits: Limits) {
       return c.json({ error: 'invalid_body' }, 400)
     const parsed = Answer.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return c.json({ error: 'invalid_body', issues: parsed.error.issues }, 400)
-    if (parsed.data.allow && unknownGrant(c, parsed.data.grants)) return c.json({ error: 'invalid_grant' }, 400)
+    if (parsed.data.allow && unknownGrant(c, parsed.data.grants))
+      return c.json({ error: 'invalid_grant' }, 400)
     const result = oauth.answer(c.get('userId'), c.req.param('id'), parsed.data)
     return result ? c.json(result) : c.json({ error: 'not_found' }, 404)
   })

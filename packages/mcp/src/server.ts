@@ -664,7 +664,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
           .default(false)
           .describe('Deprecated, use reopen_project: true reopens a completed project'),
       }),
-      annotations: { idempotentHint: true },
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     ({ id, reopen }) => run((ws) => setProjectOpen(ws, id, reopen)),
   )
@@ -675,7 +675,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Reopen a project',
       description: 'Puts a completed or canceled project back among the open ones.',
       inputSchema: z.object({ id: Ref }),
-      annotations: { idempotentHint: true },
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     ({ id }) => run((ws) => setProjectOpen(ws, id, true)),
   )

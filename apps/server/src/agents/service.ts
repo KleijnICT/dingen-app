@@ -200,7 +200,10 @@ export class AgentService {
    * An agent for a connection made by signing in (OAuth): no API token; its
    * access comes from the OAuth tokens (oauth/service.ts).
    */
-  createConnection(userId: string, input: AgentInput & { oauthClientId: string }): { agent: Agent } {
+  createConnection(
+    userId: string,
+    input: AgentInput & { oauthClientId: string },
+  ): { agent: Agent } {
     const id = ulid()
     this.db.transaction((tx) => {
       tx.insert(agents)

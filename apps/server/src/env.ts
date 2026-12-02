@@ -1,7 +1,7 @@
 import type { AgentGrant, MemberId } from '@dingen/core'
 import type { AgentService } from './agents/service.js'
-import type { OAuthService } from './oauth/service.js'
 import type { AuthService, AuthSource, User } from './auth/service.js'
+import type { OAuthService } from './oauth/service.js'
 import type { SyncService } from './sync.js'
 
 /**

@@ -115,9 +115,9 @@ async function connect(
   })
   expect(tokens.status).toBe(200)
   const body = (await tokens.json()) as { access_token: string; refresh_token: string }
-  const agents = (await (
-    await app.request('/api/agents', { headers: { cookie } })
-  ).json()) as { agents: { id: string; connection: { clientId: string } | null }[] }
+  const agents = (await (await app.request('/api/agents', { headers: { cookie } })).json()) as {
+    agents: { id: string; connection: { clientId: string } | null }[]
+  }
   const agent = agents.agents.filter((a) => a.connection?.clientId === clientId).at(-1)
   return {
     access: body.access_token,
@@ -232,7 +232,10 @@ describe('the whole flow', () => {
   it('stops at once when the agent is revoked in Settings', async () => {
     const { access, agentId } = await connect()
     const cookie = await owner()
-    const del = await app.request(`/api/agents/${agentId}`, { method: 'DELETE', headers: { cookie } })
+    const del = await app.request(`/api/agents/${agentId}`, {
+      method: 'DELETE',
+      headers: { cookie },
+    })
     expect(del.status).toBe(200)
     expect((await listTools(access)).status).toBe(401)
   })
@@ -240,11 +243,19 @@ describe('the whole flow', () => {
   it('a blocked account gets no tokens, and gets them again once unblocked', async () => {
     const { access, refresh, clientId } = await connect()
     const block = (at: string | null) =>
-      database.db.update(users).set({ blockedAt: at }).where(eq(users.email, 'eigenaar@test.nl')).run()
+      database.db
+        .update(users)
+        .set({ blockedAt: at })
+        .where(eq(users.email, 'eigenaar@test.nl'))
+        .run()
     block(new Date().toISOString())
     try {
       expect((await listTools(access)).status).toBe(401)
-      const refused = await token({ grant_type: 'refresh_token', refresh_token: refresh, client_id: clientId })
+      const refused = await token({
+        grant_type: 'refresh_token',
+        refresh_token: refresh,
+        client_id: clientId,
+      })
       expect(refused.status).toBe(400)
       expect(await refused.json()).toEqual({ error: 'invalid_grant' })
     } finally {
@@ -308,7 +319,11 @@ describe('refusals', () => {
       [{}, 'invalid_request'],
       [{ code_challenge: challenge, code_challenge_method: 'plain' }, 'invalid_request'],
       [
-        { code_challenge: challenge, code_challenge_method: 'S256', resource: 'https://other.test/mcp' },
+        {
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+          resource: 'https://other.test/mcp',
+        },
         'invalid_target',
       ],
     ] as const) {
@@ -344,7 +359,12 @@ describe('refusals', () => {
     const code = new URL(((await answer.json()) as { redirect: string }).redirect).searchParams.get(
       'code',
     ) as string
-    const fields = { grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: clientId }
+    const fields = {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirect,
+      client_id: clientId,
+    }
     const wrong = await token({ ...fields, code_verifier: pkce().verifier })
     expect(wrong.status).toBe(400)
     // The wrong try used the code up.
@@ -387,10 +407,11 @@ describe('refusals', () => {
   })
 
   it('registers only https or loopback redirect URIs, public clients only', async () => {
+    // An address of its own: the other tests used up the registration limit of 'local'.
     const send = (body: unknown) =>
       app.request(url('/oauth/register'), {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' },
         body: JSON.stringify(body),
       })
     expect((await send({ redirect_uris: ['http://evil.test/cb'] })).status).toBe(400)
@@ -422,9 +443,23 @@ describe('helpers', () => {
   })
 
   it('fetches client documents only from public addresses and proper URLs', () => {
-    for (const a of ['127.0.0.1', '10.1.2.3', '192.168.1.109', '172.30.32.2', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1'])
+    for (const a of [
+      '127.0.0.1',
+      '10.1.2.3',
+      '192.168.1.109',
+      '172.30.32.2',
+      '169.254.169.254',
+      '100.64.0.1',
+      '::1',
+      'fd00::1',
+      'fe80::1',
+      '::ffff:127.0.0.1',
+      '::ffff:7f00:1',
+      '::ffff:10.0.0.1',
+    ])
       expect(isPublicAddress(a)).toBe(false)
-    for (const a of ['160.79.104.10', '1.1.1.1', '2606:4700::1111']) expect(isPublicAddress(a)).toBe(true)
+    for (const a of ['160.79.104.10', '1.1.1.1', '2606:4700::1111', '::ffff:1.1.1.1'])
+      expect(isPublicAddress(a)).toBe(true)
     expect(isDocumentClientId(CLAUDE_CODE)).toBe(true)
     expect(isDocumentClientId('http://claude.ai/x')).toBe(false)
     expect(isDocumentClientId('https://claude.ai/')).toBe(false)
