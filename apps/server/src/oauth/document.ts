@@ -37,7 +37,9 @@ export function isDocumentClientId(id: string): boolean {
     !url.hash &&
     !url.username &&
     !url.password &&
-    !url.pathname.split('/').some((part) => part === '.' || part === '..')
+    // The URL parser removes dot segments, so look at the text as given.
+    !/\/\.{1,2}(\/|$|\?)/.test(id) &&
+    url.toString() === id
   )
 }
 
