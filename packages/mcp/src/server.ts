@@ -63,6 +63,11 @@ const WhenInput = z
   .describe("'inbox', 'anytime', 'someday', 'today', 'tomorrow' or a date YYYY-MM-DD")
 const DateInput = z.string().describe("A date YYYY-MM-DD, or 'today' / 'tomorrow'")
 const Ref = z.string().describe('Id or exact title (case-insensitive)')
+const TaskId = z
+  .string()
+  .describe(
+    'Task id, from list_tasks, search or get_task. A title is not accepted: titles of tasks need not be unique.',
+  )
 const ListName = z.enum(['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook'])
 
 const RepeatInput = z
@@ -92,9 +97,9 @@ const ChecklistInput = z
 
 // --- dagdelen en duur (plan 25) ---
 const DaypartInput = z
-  .enum(['morning', 'afternoon', 'evening'])
+  .enum(['evening'])
   .describe(
-    "'evening' plans the task for the evening of its date (This Evening when that is today); null for none. Needs a date in `when`. 'morning' and 'afternoon' are still accepted from old callers but no longer exist: they are stored as null. A task has no exact time; for a notification at an exact time use `reminder`.",
+    "'evening' plans the task for the evening of its date (This Evening when that is today); null for none. Needs a date in `when`. A task has no exact time; for a notification at an exact time use `reminder`.",
   )
 const DurationInput = z
   .number()
@@ -102,17 +107,8 @@ const DurationInput = z
   .min(1)
   .max(MAX_DURATION)
   .describe('Estimated duration in whole minutes (1 to 1440); null removes it')
-const EveningInput = z
-  .boolean()
-  .describe("Deprecated, use `daypart`: true is daypart 'evening', false clears an evening daypart")
 
 // --- herinneringen ---
-const TimeInput = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time HH:MM')
-  .describe(
-    'Deprecated, use `daypart` and `reminder`: a time HH:MM from 18:00 becomes the evening daypart (an earlier time none) and, without a reminder, a reminder at that time. Needs a date in `when`.',
-  )
 const ReminderInput = z
   .string()
   .describe(
@@ -182,6 +178,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       description:
         'Areas, projects (with headings and review frequency), tags and the number of tasks per list. Call this first in a session; use the ids it returns.',
       inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
     },
     () =>
       run(async (ws) => ({
@@ -222,18 +219,21 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'List tasks',
       description:
-        "Open tasks of a list (inbox, today, upcoming, anytime, someday, logbook), a project, an area, a tag or an assignee. Combine filters to narrow down, e.g. list 'today' with assigned_to 'me'.",
+        "Open tasks of a list (inbox, today, upcoming, anytime, someday, logbook), a project, an area, a tag or an assignee. Combine filters to narrow down, e.g. list 'today' with assignedTo 'me'. Without `list` it looks at all open tasks the caller can see, in the app's order, and the other filters narrow that down; with no filter at all that is every open task.",
       inputSchema: z.object({
         list: ListName.optional(),
         project: Ref.optional(),
         area: Ref.optional(),
         tag: Ref.optional(),
-        assigned_to: AssignedToInput.optional(),
-        max_duration: DurationInput.optional().describe(
+        assignedTo: AssignedToInput.optional(),
+        maxDuration: DurationInput.optional().describe(
           'Only tasks estimated at most this many minutes; tasks without a duration drop out',
         ),
         includeCompleted: z.boolean().default(false),
+        assigned_to: AssignedToInput.optional().describe('Deprecated, use `assignedTo`'),
+        max_duration: DurationInput.optional().describe('Deprecated, use `maxDuration`'),
       }),
+      annotations: { readOnlyHint: true },
     },
     (input) =>
       run(async (ws) => {
@@ -258,12 +258,15 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
           const tag = findTag(ws, input.tag)
           tasks = tasks.filter((t) => t.tagIds.includes(tag.id))
         }
-        if (input.assigned_to !== undefined) {
-          const who = await resolveAssignee(client, input.assigned_to)
+        // The snake_case names are from before 1.0; they still work in 1.x.
+        const assignedTo = input.assignedTo ?? input.assigned_to
+        const maxDuration = input.maxDuration ?? input.max_duration
+        if (assignedTo !== undefined) {
+          const who = await resolveAssignee(client, assignedTo)
           tasks = tasks.filter((t) => t.assigneeId === who)
         }
-        if (input.max_duration !== undefined) {
-          const max = input.max_duration
+        if (maxDuration !== undefined) {
+          const max = maxDuration
           tasks = tasks.filter((t) => fitsDuration(t, max))
         }
         if (!input.list) tasks = tasks.sort(views.byOrder)
@@ -276,7 +279,8 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Get a task',
       description: 'Everything about one task: notes, checklist, repeat rule, dates.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: TaskId }),
+      annotations: { readOnlyHint: true },
     },
     ({ id }) => run((ws) => taskDetail(ws, findTask(ws, id))),
   )
@@ -290,6 +294,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         query: z.string().min(1),
         includeCompleted: z.boolean().default(false),
       }),
+      annotations: { readOnlyHint: true },
     },
     ({ query, includeCompleted }) =>
       run((ws) => {
@@ -315,25 +320,27 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Create a task',
       description:
         'Creates a task. Without a project or area it lands in the Inbox, which is where capture belongs; it stays there (and with a date also shows on that date) until it has a project or area. Tags must exist unless createTags is true. With a date, `daypart` evening plans it for that evening; `duration` is the estimate in minutes.',
-      inputSchema: z.object({
-        title: z.string().min(1),
-        notes: z.string().default(''),
-        when: WhenInput.optional(),
-        daypart: DaypartInput.nullable().optional(),
-        duration: DurationInput.nullable().optional(),
-        evening: EveningInput.optional(),
-        deadline: DateInput.nullable().default(null),
-        project: Ref.optional(),
-        heading: Ref.optional().describe('Heading within the project'),
-        area: Ref.optional(),
-        tags: z.array(Ref).default([]),
-        createTags: z.boolean().default(false),
-        checklist: z.array(z.string()).default([]),
-        repeat: RepeatInput.optional(),
-        time: TimeInput.nullable().optional(),
-        reminder: ReminderInput.nullable().optional(),
-        assignee: AssigneeInput.optional(),
-      }),
+      inputSchema: z
+        .object({
+          title: z.string().min(1),
+          notes: z.string().default(''),
+          when: WhenInput.optional(),
+          daypart: DaypartInput.nullable().optional(),
+          duration: DurationInput.nullable().optional(),
+          deadline: DateInput.nullable().default(null),
+          project: Ref.optional(),
+          heading: Ref.optional().describe('Heading within the project'),
+          area: Ref.optional(),
+          tags: z.array(Ref).default([]),
+          createTags: z.boolean().default(false),
+          checklist: z.array(z.string()).default([]),
+          repeat: RepeatInput.optional(),
+          reminder: ReminderInput.nullable().optional(),
+          assignee: AssigneeInput.optional(),
+        })
+        // Unknown fields are refused, not ignored: `evening` and `time` were removed before 1.0.
+        .strict(),
+      annotations: { destructiveHint: false },
     },
     (input) =>
       run(async (ws) => {
@@ -395,26 +402,28 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Update a task',
       description:
         'Changes fields of a task. Omitted fields stay as they are. `project`, `area` or `heading` move the task; `tags` replaces all tags; `checklist` replaces the checklist; `repeat: null` stops repeating; `assignee` assigns it (null unassigns); `daypart` and `duration` null clear them.',
-      inputSchema: z.object({
-        id: z.string(),
-        title: z.string().min(1).optional(),
-        notes: z.string().optional(),
-        when: WhenInput.optional(),
-        daypart: DaypartInput.nullable().optional(),
-        duration: DurationInput.nullable().optional(),
-        evening: EveningInput.optional(),
-        deadline: DateInput.nullable().optional(),
-        project: Ref.nullable().optional().describe('null removes the task from its project'),
-        heading: Ref.nullable().optional(),
-        area: Ref.nullable().optional(),
-        tags: z.array(Ref).optional(),
-        createTags: z.boolean().default(false),
-        checklist: ChecklistInput.optional(),
-        repeat: RepeatInput.nullable().optional(),
-        time: TimeInput.nullable().optional(),
-        reminder: ReminderInput.nullable().optional(),
-        assignee: AssigneeInput.optional(),
-      }),
+      inputSchema: z
+        .object({
+          id: TaskId,
+          title: z.string().min(1).optional(),
+          notes: z.string().optional(),
+          when: WhenInput.optional(),
+          daypart: DaypartInput.nullable().optional(),
+          duration: DurationInput.nullable().optional(),
+          deadline: DateInput.nullable().optional(),
+          project: Ref.nullable().optional().describe('null removes the task from its project'),
+          heading: Ref.nullable().optional(),
+          area: Ref.nullable().optional(),
+          tags: z.array(Ref).optional(),
+          createTags: z.boolean().default(false),
+          checklist: ChecklistInput.optional(),
+          repeat: RepeatInput.nullable().optional(),
+          reminder: ReminderInput.nullable().optional(),
+          assignee: AssigneeInput.optional(),
+        })
+        // Unknown fields are refused, not ignored: `evening` and `time` were removed before 1.0.
+        .strict(),
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     (input) =>
       run(async (ws) => {
@@ -467,7 +476,8 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Complete a task',
       description: 'Marks a task as done. A repeating task gets its next occurrence.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: TaskId }),
+      annotations: { destructiveHint: false },
     },
     ({ id }) =>
       run((ws) => {
@@ -483,7 +493,8 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Reopen a task',
       description: 'Puts a completed or canceled task back among the open ones.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: TaskId }),
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     ({ id }) =>
       run((ws) => {
@@ -499,7 +510,8 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Cancel a task',
       description: 'Closes a task without doing it; it goes to the Logbook as canceled.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: TaskId }),
+      annotations: { destructiveHint: false },
     },
     ({ id }) =>
       run((ws) => {
@@ -522,7 +534,8 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Delete a task',
       description: 'Deletes a task. For a repeating task this skips the occurrence.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: TaskId }),
+      annotations: { destructiveHint: true },
     },
     ({ id }) =>
       run((ws) => {
@@ -538,7 +551,8 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Convert a task to a project',
       description:
         "Turns a task that turned out to be bigger into a project: same title, notes, tags, plan date (the Inbox becomes Anytime) and deadline, in the task's area (or the area of its project). Each checklist item becomes a task in the project, ticked items completed. The task itself is deleted. Needs edit where the task is and the right to create a project in that area. Returns the new project; consider phrasing its title as the desired outcome.",
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: TaskId }),
+      annotations: { destructiveHint: true },
     },
     ({ id }) =>
       run((ws) => {
@@ -564,6 +578,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         createTags: z.boolean().default(false),
         headings: z.array(z.string()).default([]),
       }),
+      annotations: { destructiveHint: false },
     },
     (input) =>
       run((ws) => {
@@ -601,12 +616,16 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         title: z.string().min(1).optional(),
         notes: z.string().optional(),
         area: Ref.nullable().optional(),
-        when: WhenInput.optional(),
+        when: z
+          .string()
+          .optional()
+          .describe("'anytime', 'someday', 'today', 'tomorrow' or a date YYYY-MM-DD"),
         deadline: DateInput.nullable().optional(),
         tags: z.array(Ref).optional(),
         createTags: z.boolean().default(false),
         reviewEvery: ReviewEveryInput.optional(),
       }),
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     (input) =>
       run((ws) => {
@@ -635,22 +654,42 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
   server.registerTool(
     'complete_project',
     {
-      title: 'Complete or reopen a project',
+      title: 'Complete a project',
       description:
-        'Marks a project as done (its open tasks disappear from the lists), or reopens it.',
-      inputSchema: z.object({ id: z.string(), reopen: z.boolean().default(false) }),
-    },
-    ({ id, reopen }) =>
-      run((ws) => {
-        // Reopening needs a closed project, which findProject (open ones only) never finds.
-        const project = reopen ? findClosedProject(ws, id) : findProject(ws, id)
-        if ((project.status === 'open') === reopen) {
-          throw new ToolError(reopen ? 'Project is already open' : 'Project is already closed')
-        }
-        toggleProject(client, project)
-        return { project: project.id, status: reopen ? 'open' : 'completed' }
+        'Marks a project as done (its open tasks disappear from the lists). To reopen it use reopen_project.',
+      inputSchema: z.object({
+        id: Ref,
+        reopen: z
+          .boolean()
+          .default(false)
+          .describe('Deprecated, use reopen_project: true reopens a completed project'),
       }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    ({ id, reopen }) => run((ws) => setProjectOpen(ws, id, reopen)),
   )
+
+  server.registerTool(
+    'reopen_project',
+    {
+      title: 'Reopen a project',
+      description: 'Puts a completed or canceled project back among the open ones.',
+      inputSchema: z.object({ id: Ref }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    ({ id }) => run((ws) => setProjectOpen(ws, id, true)),
+  )
+
+  /** Completes (reopen false) or reopens a project; refuses when it already is so. */
+  function setProjectOpen(ws: Snapshot, id: string, reopen: boolean) {
+    // Reopening needs a closed project, which findProject (open ones only) never finds.
+    const project = reopen ? findClosedProject(ws, id) : findProject(ws, id)
+    if ((project.status === 'open') === reopen) {
+      throw new ToolError(reopen ? 'Project is already open' : 'Project is already closed')
+    }
+    toggleProject(client, project)
+    return { project: project.id, status: reopen ? 'open' : 'completed' }
+  }
 
   server.registerTool(
     'delete_project',
@@ -659,6 +698,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       description:
         'Deletes a project together with its headings and all its tasks, like deleting it in the app. Needs Manage on that project (or on its area, or on Everything); with less it refuses. Only when the user asked for it; to finish a project use complete_project.',
       inputSchema: z.object({ id: Ref }),
+      annotations: { destructiveHint: true },
     },
     ({ id }) =>
       run(async (ws) => {
@@ -685,6 +725,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         color: z.enum(AREA_COLORS).optional(),
         reviewEvery: ReviewEveryInput.optional(),
       }),
+      annotations: { destructiveHint: false },
     },
     ({ title, icon, color, reviewEvery }) =>
       run((ws) => {
@@ -714,6 +755,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         color: z.enum(AREA_COLORS).nullable().optional(),
         reviewEvery: ReviewEveryInput.optional(),
       }),
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     (input) =>
       run((ws) => {
@@ -735,6 +777,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       description:
         'Deletes an area with everything in it: its projects (with their headings and tasks) and its loose tasks, like deleting it in the app. Needs Manage on that area (or on Everything); with less it refuses. Only when the user asked for it.',
       inputSchema: z.object({ id: Ref }),
+      annotations: { destructiveHint: true },
     },
     ({ id }) =>
       run(async (ws) => {
@@ -751,6 +794,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Create a heading',
       description: 'Adds a heading at the end of a project.',
       inputSchema: z.object({ project: Ref, title: z.string().min(1) }),
+      annotations: { destructiveHint: false },
     },
     (input) =>
       run((ws) => {
@@ -773,6 +817,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       description:
         'Creates a tag, optionally under a parent tag. Only when the user asked for a new tag.',
       inputSchema: z.object({ title: z.string().min(1), parent: Ref.optional() }),
+      annotations: { destructiveHint: false },
     },
     (input) =>
       run((ws) => {
@@ -1016,34 +1061,19 @@ function parseWhen(input: string, today: string): When {
   }
 }
 
-/**
- * Daypart and reminder from tool input, as task fields; needs a date.
- * `evening` and `time` are the deprecated fields from before dayparts
- * (plan 25), converted as for an old client: evening is the evening daypart,
- * a time from 18:00 gives the evening and, without a reminder, a reminder at
- * that time. An explicit `daypart` or `reminder` wins over them. A `daypart`
- * of morning or afternoon is accepted and stored as none.
- */
+/** Daypart and reminder from tool input, as task fields; needs a date. */
 function scheduleInput(
   task: Task,
   input: {
     daypart?: Daypart | null | undefined
-    evening?: boolean | undefined
-    time?: string | null | undefined
     reminder?: string | null | undefined
   },
   today: string,
 ): Record<string, unknown> {
-  if (
-    input.daypart === undefined &&
-    input.time === undefined &&
-    input.reminder === undefined &&
-    input.evening === undefined
-  )
-    return {}
+  if (input.daypart === undefined && input.reminder === undefined) return {}
   if (task.when.kind !== 'date') {
-    if (!input.daypart && !input.time && !input.reminder) return {}
-    throw new ToolError('A daypart, time or reminder needs a date in `when`')
+    if (!input.daypart && !input.reminder) return {}
+    throw new ToolError('A daypart or reminder needs a date in `when`')
   }
   const date = task.when.date
   let reminder: Reminder | null | undefined
@@ -1058,12 +1088,10 @@ function scheduleInput(
     if (daysBefore > 365) throw new ToolError('A reminder can be at most a year before')
     reminder = { daysBefore, time }
   }
-  const legacy: Record<string, unknown> = {}
-  if (input.daypart !== undefined) legacy.daypart = eveningOnly(input.daypart)
-  if (input.evening !== undefined) legacy.evening = input.evening
-  if (input.time) legacy.time = input.time
-  if (reminder !== undefined) legacy.reminder = reminder
-  const fields = { ...upgradeTaskFields(legacy, { ...task }) }
+  const given: Record<string, unknown> = {}
+  if (input.daypart !== undefined) given.daypart = input.daypart
+  if (reminder !== undefined) given.reminder = reminder
+  const fields = { ...upgradeTaskFields(given, { ...task }) }
   if ('reminder' in fields && sameReminder(fields.reminder as Reminder | null, task.reminder))
     delete fields.reminder
   if ('daypart' in fields && fields.daypart === eveningOnly(task.daypart)) delete fields.daypart

@@ -35,6 +35,7 @@ export function registerActivityTool(server: McpServer, client: DingenClient): v
         before: z.number().int().min(1).optional().describe('The nextBefore of an earlier call'),
         limit: z.number().int().min(1).max(100).default(30),
       }),
+      annotations: { readOnlyHint: true },
     },
     async (input) => {
       try {

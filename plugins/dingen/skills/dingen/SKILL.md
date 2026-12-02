@@ -41,9 +41,8 @@ structure: the user trusts the app because every task is filed the same way.
   the user names it or there is a real deadline.
 - **daypart** `evening` plans a task with a date for the evening of that day
   (This Evening when that is today); `null` for none. There is no morning or
-  afternoon: those values are still accepted but stored as none. A task has
-  no exact time of day. Set the evening only when the user names it
-  ("tonight", "Friday evening").
+  afternoon. A task has no exact time of day. Set the evening only when the
+  user names it ("tonight", "Friday evening").
 - **reminder** is the one exact time: a notification on the when-date or an
   earlier day ("call at 14:30" is a reminder at 14:30; "remind me the evening
   before" is a reminder on the day before). Set one only when the user names
@@ -51,7 +50,7 @@ structure: the user trusts the app because every task is filed the same way.
 - **duration** is an optional estimate in whole minutes (5, 15, 30, 60, 120 or
   any other, up to 1440). Set it when the user gives one ("takes ten
   minutes"); do not guess. It helps to pick work that fits: `list_tasks` with
-  `max_duration` shows only tasks estimated at most that long.
+  `maxDuration` shows only tasks estimated at most that long.
 
 ### Repeating tasks
 
@@ -119,7 +118,7 @@ work over, not as a label.
 - `create_task` and `update_task` take `assignee`: `"me"` (you), a member id
   from `overview`, or `null` to unassign. A member can only be assigned a task
   they can see.
-- `list_tasks` with `assigned_to: "me"` (or a member id) shows what is
+- `list_tasks` with `assignedTo: "me"` (or a member id) shows what is
   assigned; combine it with `list: "today"` for "what's on my plate today".
 - Task output carries `assigneeId`. Assign tasks to the user only when they
   ask or agree, and take a task (`"me"`) when you start working on it.
@@ -157,8 +156,8 @@ How to guide a review:
 ## Tool notes
 
 - `list_tasks` filters combine: a list, a project, an area, a tag,
-  `assigned_to` or `max_duration` (minutes; tasks without a duration drop
-  out). Task output carries `daypart` and `duration` when set.
+  `assignedTo` or `maxDuration` (minutes; tasks without a duration drop
+  out). Without `list` it looks at all open tasks you can see. Task output carries `daypart` and `duration` when set.
 - `create_task` accepts `when` as `inbox`, `anytime`, `someday`, `today`,
   `tomorrow` or `YYYY-MM-DD`, plus `daypart`, `duration`, `deadline`,
   `heading`, `checklist`, `repeat` and `reminder` (`HH:MM`, or
@@ -166,13 +165,10 @@ How to guide a review:
   reminder need a date and go along with a repeating task, like the duration.
   `update_task` takes the same fields; `null` clears them. Moving a task to a
   list without a date clears its daypart and reminder.
-- `evening` and `time` are deprecated and will go: they still work for now
-  (`evening: true` is the evening daypart, a `time` becomes a reminder at
-  that time, and the evening daypart from 18:00), but use `daypart` and `reminder` instead.
 - `update_task` with `checklist` replaces the whole checklist; pass existing
   item ids to keep them. `repeat: null` stops repeating.
-- `complete_project` hides the project's open tasks from the lists; it can be
-  reopened.
+- `complete_project` hides the project's open tasks from the lists;
+  `reopen_project` brings it back.
 - `delete_project` and `delete_area` delete with all headings and tasks inside
   (like in the app) and refuse without Manage on that project or area, or on
   Everything.

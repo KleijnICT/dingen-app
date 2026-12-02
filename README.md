@@ -400,14 +400,18 @@ The MCP server offers these tools:
 - **Tasks:** `create_task`, `update_task`, `complete_task`, `reopen_task`,
   `cancel_task`, `delete_task` and `convert_task_to_project`.
 - **Structure:** `create_project`, `update_project`, `complete_project`,
-  `delete_project`, `create_area`, `update_area`, `delete_area`,
+  `reopen_project`, `delete_project`, `create_area`, `update_area`, `delete_area`,
   `create_heading` and `create_tag`. Deleting a project or area takes
   everything in it along and needs Manage on it. Renaming and deleting tags
   is left to the app.
 - **Review:** `review_queue` and `mark_reviewed` (see below).
 
 Projects, areas, headings and tags can be named by id or exact title; tasks
-by id.
+by id. Every tool says whether it only reads (`readOnlyHint`) or can delete
+(`destructiveHint`), so a client can ask before it acts. Parameters are
+camelCase; `assigned_to` and `max_duration` of `list_tasks` still work in 1.x
+as `assignedTo` and `maxDuration`, and `complete_project` with `reopen: true`
+as `reopen_project`.
 
 `get_activity` reads the Logbook: what was added, completed, reopened,
 changed or deleted, by whom and when, newest first. It filters on `kinds`,

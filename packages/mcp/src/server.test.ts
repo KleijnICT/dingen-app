@@ -34,7 +34,46 @@ describe('mcp', () => {
     })
   })
 
-  it('completes a project and reopens it by id or title', async () => {
+  it('reopens a project with reopen_project, by id or title', async () => {
+    const project = await call('create_project', { title: 'Schuur is leeg' })
+    await call('complete_project', { id: project.id })
+    expect(await call('reopen_project', { id: 'schuur is leeg' })).toMatchObject({
+      project: project.id,
+      status: 'open',
+    })
+    await expect(call('reopen_project', { id: project.id })).rejects.toThrow(/No completed project/)
+    await call('delete_project', { id: project.id })
+  })
+
+  it('marks every tool as read-only or not, and the deleting ones as destructive', async () => {
+    const { tools } = await mcp.listTools()
+    expect(tools).toHaveLength(24)
+    const ann = Object.fromEntries(tools.map((t) => [t.name, t.annotations ?? {}]))
+    for (const name of [
+      'overview',
+      'list_tasks',
+      'get_task',
+      'search',
+      'get_activity',
+      'review_queue',
+    ]) {
+      expect(ann[name]).toMatchObject({ readOnlyHint: true })
+    }
+    for (const name of [
+      'delete_task',
+      'delete_project',
+      'delete_area',
+      'convert_task_to_project',
+    ]) {
+      expect(ann[name]).toMatchObject({ destructiveHint: true })
+    }
+    for (const tool of tools) {
+      const a = ann[tool.name] as { readOnlyHint?: boolean; destructiveHint?: boolean }
+      expect(a.readOnlyHint === true || typeof a.destructiveHint === 'boolean').toBe(true)
+    }
+  })
+
+  it('completes a project and reopens it by id or title (reopen is deprecated but works)', async () => {
     const project = await call('create_project', { title: 'Zolder is opgeruimd' })
     expect(await call('complete_project', { id: project.id })).toMatchObject({
       status: 'completed',
