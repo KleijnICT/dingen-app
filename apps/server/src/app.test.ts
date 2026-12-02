@@ -1,4 +1,5 @@
 import { SYNC_PROTOCOL } from '@dingen/core'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -118,7 +119,7 @@ describe('errors', () => {
     return ((await res.json()) as { token: string }).token
   }
 
-  it('answers an unsupported MCP protocol version with the 400 of the transport, logged as one line', async () => {
+  it('answers an unsupported MCP protocol version with a 400, logged as one line', async () => {
     const token = await agentToken('mcp@test.nl')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -142,6 +143,7 @@ describe('errors', () => {
       expect(warn).toHaveBeenCalledTimes(1)
       const [line] = warn.mock.calls[0] as [unknown]
       expect(line).toMatch(/^400 POST \/mcp: Bad Request: Unsupported protocol version/)
+      expect(line).toContain('2025-11-25')
       expect(line).toMatch(
         / \[mcp-protocol-version="2099-01-01" user-agent="voorbeeld-client\/1\.2\.3"\]$/,
       )
@@ -149,6 +151,106 @@ describe('errors', () => {
     } finally {
       warn.mockRestore()
       error.mockRestore()
+    }
+  })
+
+  const post = (token: string, body: unknown, headers: Record<string, string> = {}) =>
+    app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${token}`,
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    })
+
+  /** The JSON-RPC message of an answer, whether it came as JSON or as an event stream. */
+  async function rpc(res: Response): Promise<{ result?: Record<string, unknown>; error?: unknown }> {
+    const text = await res.text()
+    const data = text
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trim())
+      .filter((line) => line !== '')
+    return JSON.parse(data.length > 0 ? (data.at(-1) as string) : text)
+  }
+
+  // The versions that open with `initialize`: the server answers with the one the client asked for.
+  it.each(['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'])(
+    'serves MCP protocol %s',
+    async (version) => {
+      const token = await agentToken('mcp@test.nl')
+      const init = await post(token, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: version,
+          capabilities: {},
+          clientInfo: { name: 'test', version: '0' },
+        },
+      })
+      expect(init.status).toBe(200)
+      expect((await rpc(init)).result).toMatchObject({
+        protocolVersion: version,
+        serverInfo: { name: 'dingen' },
+      })
+
+      const listed = await post(
+        token,
+        { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+        { 'mcp-protocol-version': version },
+      )
+      expect(listed.status).toBe(200)
+      const tools = (await rpc(listed)).result?.tools as { name: string }[]
+      expect(tools.map((t) => t.name)).toContain('create_task')
+    },
+  )
+
+  it('serves MCP protocol 2026-07-28, which has no handshake', async () => {
+    const token = await agentToken('mcp@test.nl')
+    const client = new Client(
+      { name: 'test', version: '0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+    )
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
+        fetch: (url, init) => app.request(String(url), init),
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    )
+    try {
+      expect(client.getNegotiatedProtocolVersion()).toBe('2026-07-28')
+      expect(client.getServerVersion()).toMatchObject({ name: 'dingen' })
+      const { tools } = await client.listTools()
+      expect(tools.map((t) => t.name)).toContain('create_task')
+      const made = await client.callTool({
+        name: 'create_task',
+        arguments: { title: 'Via 2026-07-28' },
+      })
+      expect(made.isError).toBeFalsy()
+      expect(JSON.stringify(made.content)).toContain('Via 2026-07-28')
+    } finally {
+      await client.close()
+    }
+  })
+
+  it('has no sessions: GET and DELETE on /mcp get 405, without a log line', async () => {
+    const token = await agentToken('mcp@test.nl')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      for (const method of ['GET', 'DELETE']) {
+        const res = await app.request('/mcp', {
+          method,
+          headers: { accept: 'text/event-stream', authorization: `Bearer ${token}` },
+        })
+        expect(res.status).toBe(405)
+      }
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
     }
   })
 
