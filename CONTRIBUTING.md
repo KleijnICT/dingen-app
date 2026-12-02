@@ -49,6 +49,10 @@ From 1.0.0 on, the server (with the web app) and every app carry a version
   protocol only grows until 2.0 (see above): a 1.0 app syncs with a 1.2
   server and the other way round, each within what it knows.
 - **Pre-releases** are `<version>-rc.N` (and `-beta.N`), per product.
+- **The shared Rust core `dingen-core`** follows the feature set as well. Its
+  releases are tagged `core-v<major>.<minor>.<bugfix>`: `core-v1.0.0`,
+  bugfixes `core-v1.0.1`, and `core-v1.1.0` for the core of feature set 1.1.
+  An app of 1.1 builds on a core of 1.1.
 - **Two numbers are separate from the version** and keep their own count:
   the sync protocol version (4) and the version of the conformance set
   (`spec/conformance/manifest.json`).

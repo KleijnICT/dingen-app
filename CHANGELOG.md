@@ -6,7 +6,10 @@
   feature set and is the same for the server and every app, the last number
   counts bugfix releases per product, and a bugfix release holds fixes only.
   See "Versioning" in `CONTRIBUTING.md`; `ROADMAP.md` and `spec/README.md`
-  point to it.
+  point to it. The shared Rust core `dingen-core` follows the same feature
+  set, with tags `core-v<major>.<minor>.<bugfix>`.
+- `spec/entities.md` §11: the sound when you check something off does not
+  play when a task is completed from a reminder notification.
 - `RC.md` lists what is still to be checked by hand, what is known to be
   wrong and which documentation is out of date before 1.0.0-rc.1.
 - A soft sound when you check something off: one gentle strike of a small
