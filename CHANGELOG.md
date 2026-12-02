@@ -58,6 +58,13 @@
   - Descriptions: the task tools say they take an id and no title,
     `list_tasks` says what it does without `list`, and `update_project` no
     longer offers `inbox` for a project.
+- MCP tools: `evening` and `time` on `create_task` and `update_task`, and the
+  dayparts `morning` and `afternoon`, are gone, as announced in 1.0.0-beta.5.
+  Use `daypart: "evening"` for the evening and `reminder` for an exact time.
+  A call that still sends one of them is now refused with an error instead
+  of being converted or ignored; `create_task` and `update_task` refuse any
+  field they do not know. The Dingen plugin's skill says so. Callers of your
+  own that use them (skills, scripts) need the same change.
 
 ## 1.0.0-beta.5
 

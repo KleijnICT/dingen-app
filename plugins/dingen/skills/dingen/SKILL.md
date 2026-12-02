@@ -41,9 +41,8 @@ structure: the user trusts the app because every task is filed the same way.
   the user names it or there is a real deadline.
 - **daypart** `evening` plans a task with a date for the evening of that day
   (This Evening when that is today); `null` for none. There is no morning or
-  afternoon: those values are still accepted but stored as none. A task has
-  no exact time of day. Set the evening only when the user names it
-  ("tonight", "Friday evening").
+  afternoon. A task has no exact time of day. Set the evening only when the
+  user names it ("tonight", "Friday evening").
 - **reminder** is the one exact time: a notification on the when-date or an
   earlier day ("call at 14:30" is a reminder at 14:30; "remind me the evening
   before" is a reminder on the day before). Set one only when the user names
@@ -166,9 +165,6 @@ How to guide a review:
   reminder need a date and go along with a repeating task, like the duration.
   `update_task` takes the same fields; `null` clears them. Moving a task to a
   list without a date clears its daypart and reminder.
-- `evening` and `time` are deprecated and will go: they still work for now
-  (`evening: true` is the evening daypart, a `time` becomes a reminder at
-  that time, and the evening daypart from 18:00), but use `daypart` and `reminder` instead.
 - `update_task` with `checklist` replaces the whole checklist; pass existing
   item ids to keep them. `repeat: null` stops repeating.
 - `complete_project` hides the project's open tasks from the lists;

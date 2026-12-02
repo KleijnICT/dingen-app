@@ -97,9 +97,9 @@ const ChecklistInput = z
 
 // --- dagdelen en duur (plan 25) ---
 const DaypartInput = z
-  .enum(['morning', 'afternoon', 'evening'])
+  .enum(['evening'])
   .describe(
-    "'evening' plans the task for the evening of its date (This Evening when that is today); null for none. Needs a date in `when`. 'morning' and 'afternoon' are still accepted from old callers but no longer exist: they are stored as null. A task has no exact time; for a notification at an exact time use `reminder`.",
+    "'evening' plans the task for the evening of its date (This Evening when that is today); null for none. Needs a date in `when`. A task has no exact time; for a notification at an exact time use `reminder`.",
   )
 const DurationInput = z
   .number()
@@ -107,17 +107,8 @@ const DurationInput = z
   .min(1)
   .max(MAX_DURATION)
   .describe('Estimated duration in whole minutes (1 to 1440); null removes it')
-const EveningInput = z
-  .boolean()
-  .describe("Deprecated, use `daypart`: true is daypart 'evening', false clears an evening daypart")
 
 // --- herinneringen ---
-const TimeInput = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time HH:MM')
-  .describe(
-    'Deprecated, use `daypart` and `reminder`: a time HH:MM from 18:00 becomes the evening daypart (an earlier time none) and, without a reminder, a reminder at that time. Needs a date in `when`.',
-  )
 const ReminderInput = z
   .string()
   .describe(
@@ -329,25 +320,26 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Create a task',
       description:
         'Creates a task. Without a project or area it lands in the Inbox, which is where capture belongs; it stays there (and with a date also shows on that date) until it has a project or area. Tags must exist unless createTags is true. With a date, `daypart` evening plans it for that evening; `duration` is the estimate in minutes.',
-      inputSchema: z.object({
-        title: z.string().min(1),
-        notes: z.string().default(''),
-        when: WhenInput.optional(),
-        daypart: DaypartInput.nullable().optional(),
-        duration: DurationInput.nullable().optional(),
-        evening: EveningInput.optional(),
-        deadline: DateInput.nullable().default(null),
-        project: Ref.optional(),
-        heading: Ref.optional().describe('Heading within the project'),
-        area: Ref.optional(),
-        tags: z.array(Ref).default([]),
-        createTags: z.boolean().default(false),
-        checklist: z.array(z.string()).default([]),
-        repeat: RepeatInput.optional(),
-        time: TimeInput.nullable().optional(),
-        reminder: ReminderInput.nullable().optional(),
-        assignee: AssigneeInput.optional(),
-      }),
+      inputSchema: z
+        .object({
+          title: z.string().min(1),
+          notes: z.string().default(''),
+          when: WhenInput.optional(),
+          daypart: DaypartInput.nullable().optional(),
+          duration: DurationInput.nullable().optional(),
+          deadline: DateInput.nullable().default(null),
+          project: Ref.optional(),
+          heading: Ref.optional().describe('Heading within the project'),
+          area: Ref.optional(),
+          tags: z.array(Ref).default([]),
+          createTags: z.boolean().default(false),
+          checklist: z.array(z.string()).default([]),
+          repeat: RepeatInput.optional(),
+          reminder: ReminderInput.nullable().optional(),
+          assignee: AssigneeInput.optional(),
+        })
+        // Unknown fields are refused, not ignored: `evening` and `time` were removed before 1.0.
+        .strict(),
       annotations: { destructiveHint: false },
     },
     (input) =>
@@ -410,26 +402,27 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Update a task',
       description:
         'Changes fields of a task. Omitted fields stay as they are. `project`, `area` or `heading` move the task; `tags` replaces all tags; `checklist` replaces the checklist; `repeat: null` stops repeating; `assignee` assigns it (null unassigns); `daypart` and `duration` null clear them.',
-      inputSchema: z.object({
-        id: TaskId,
-        title: z.string().min(1).optional(),
-        notes: z.string().optional(),
-        when: WhenInput.optional(),
-        daypart: DaypartInput.nullable().optional(),
-        duration: DurationInput.nullable().optional(),
-        evening: EveningInput.optional(),
-        deadline: DateInput.nullable().optional(),
-        project: Ref.nullable().optional().describe('null removes the task from its project'),
-        heading: Ref.nullable().optional(),
-        area: Ref.nullable().optional(),
-        tags: z.array(Ref).optional(),
-        createTags: z.boolean().default(false),
-        checklist: ChecklistInput.optional(),
-        repeat: RepeatInput.nullable().optional(),
-        time: TimeInput.nullable().optional(),
-        reminder: ReminderInput.nullable().optional(),
-        assignee: AssigneeInput.optional(),
-      }),
+      inputSchema: z
+        .object({
+          id: TaskId,
+          title: z.string().min(1).optional(),
+          notes: z.string().optional(),
+          when: WhenInput.optional(),
+          daypart: DaypartInput.nullable().optional(),
+          duration: DurationInput.nullable().optional(),
+          deadline: DateInput.nullable().optional(),
+          project: Ref.nullable().optional().describe('null removes the task from its project'),
+          heading: Ref.nullable().optional(),
+          area: Ref.nullable().optional(),
+          tags: z.array(Ref).optional(),
+          createTags: z.boolean().default(false),
+          checklist: ChecklistInput.optional(),
+          repeat: RepeatInput.nullable().optional(),
+          reminder: ReminderInput.nullable().optional(),
+          assignee: AssigneeInput.optional(),
+        })
+        // Unknown fields are refused, not ignored: `evening` and `time` were removed before 1.0.
+        .strict(),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     (input) =>
@@ -1068,34 +1061,19 @@ function parseWhen(input: string, today: string): When {
   }
 }
 
-/**
- * Daypart and reminder from tool input, as task fields; needs a date.
- * `evening` and `time` are the deprecated fields from before dayparts
- * (plan 25), converted as for an old client: evening is the evening daypart,
- * a time from 18:00 gives the evening and, without a reminder, a reminder at
- * that time. An explicit `daypart` or `reminder` wins over them. A `daypart`
- * of morning or afternoon is accepted and stored as none.
- */
+/** Daypart and reminder from tool input, as task fields; needs a date. */
 function scheduleInput(
   task: Task,
   input: {
     daypart?: Daypart | null | undefined
-    evening?: boolean | undefined
-    time?: string | null | undefined
     reminder?: string | null | undefined
   },
   today: string,
 ): Record<string, unknown> {
-  if (
-    input.daypart === undefined &&
-    input.time === undefined &&
-    input.reminder === undefined &&
-    input.evening === undefined
-  )
-    return {}
+  if (input.daypart === undefined && input.reminder === undefined) return {}
   if (task.when.kind !== 'date') {
-    if (!input.daypart && !input.time && !input.reminder) return {}
-    throw new ToolError('A daypart, time or reminder needs a date in `when`')
+    if (!input.daypart && !input.reminder) return {}
+    throw new ToolError('A daypart or reminder needs a date in `when`')
   }
   const date = task.when.date
   let reminder: Reminder | null | undefined
@@ -1110,12 +1088,10 @@ function scheduleInput(
     if (daysBefore > 365) throw new ToolError('A reminder can be at most a year before')
     reminder = { daysBefore, time }
   }
-  const legacy: Record<string, unknown> = {}
-  if (input.daypart !== undefined) legacy.daypart = eveningOnly(input.daypart)
-  if (input.evening !== undefined) legacy.evening = input.evening
-  if (input.time) legacy.time = input.time
-  if (reminder !== undefined) legacy.reminder = reminder
-  const fields = { ...upgradeTaskFields(legacy, { ...task }) }
+  const given: Record<string, unknown> = {}
+  if (input.daypart !== undefined) given.daypart = input.daypart
+  if (reminder !== undefined) given.reminder = reminder
+  const fields = { ...upgradeTaskFields(given, { ...task }) }
   if ('reminder' in fields && sameReminder(fields.reminder as Reminder | null, task.reminder))
     delete fields.reminder
   if ('daypart' in fields && fields.daypart === eveningOnly(task.daypart)) delete fields.daypart
