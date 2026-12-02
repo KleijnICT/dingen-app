@@ -8,8 +8,8 @@ import type { AgentService } from '../agents/service.js'
 import { accessOf } from '../auth/middleware.js'
 import type { AppEnv } from '../env.js'
 import { logRefusal } from '../refusal.js'
-import { challenge } from './oauth.js'
 import type { SyncService } from '../sync.js'
+import { challenge } from './oauth.js'
 
 /**
  * MCP over Streamable HTTP, in the server itself: Claude Code connects to

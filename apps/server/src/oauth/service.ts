@@ -184,7 +184,8 @@ export class OAuthService {
   /** A registered client, or one known by its metadata document (fetched, cached an hour). */
   async client(id: string): Promise<OAuthClient | null> {
     const row = this.db.select().from(oauthClients).where(eq(oauthClients.id, id)).get()
-    const fresh = row && (row.kind === 'registered' || this.now() - Date.parse(row.createdAt) < DOCUMENT_TTL)
+    const fresh =
+      row && (row.kind === 'registered' || this.now() - Date.parse(row.createdAt) < DOCUMENT_TTL)
     if (row && fresh) {
       return {
         id: row.id,
@@ -241,7 +242,10 @@ export class OAuthService {
       return { ok: false as const, redirect: url.toString() }
     }
     if (query.response_type !== 'code') return back('unsupported_response_type')
-    if (query.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(query.code_challenge ?? ''))
+    if (
+      query.code_challenge_method !== 'S256' ||
+      !/^[A-Za-z0-9_-]{43}$/.test(query.code_challenge ?? '')
+    )
       return back('invalid_request')
     if (query.resource !== undefined && query.resource.replace(/\/+$/, '') !== this.resource)
       return back('invalid_target')
@@ -325,7 +329,10 @@ export class OAuthService {
     if (Date.parse(row.expiresAt) <= this.now()) return { error: 'invalid_grant', status: 400 }
     if (form.redirect_uri !== row.redirectUri) return { error: 'invalid_grant', status: 400 }
     const verifier = form.code_verifier ?? ''
-    if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !sameText(s256(verifier), row.codeChallenge ?? ''))
+    if (
+      !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) ||
+      !sameText(s256(verifier), row.codeChallenge ?? '')
+    )
       return { error: 'invalid_grant', status: 400 }
     if (form.resource !== undefined && form.resource.replace(/\/+$/, '') !== this.resource)
       return { error: 'invalid_target', status: 400 }
@@ -354,7 +361,11 @@ export class OAuthService {
 
   /** RFC 7009: ends the connection a token belongs to; unknown tokens are fine. */
   revokeToken(token: string, clientId: string | undefined): void {
-    const row = this.db.select().from(oauthTokens).where(eq(oauthTokens.hash, sha256(token))).get()
+    const row = this.db
+      .select()
+      .from(oauthTokens)
+      .where(eq(oauthTokens.hash, sha256(token)))
+      .get()
     if (!row || row.kind === 'code' || (clientId !== undefined && clientId !== row.clientId)) return
     this.revokeConnection(row.agentId)
   }
@@ -363,7 +374,8 @@ export class OAuthService {
   resolveAccess(token: string): { userId: string; agentId: string; grants: AgentGrant[] } | null {
     if (!token.startsWith(ACCESS_PREFIX)) return null
     const row = this.row(token, 'access')
-    if (!row || row.resource !== this.resource || Date.parse(row.expiresAt) <= this.now()) return null
+    if (!row || row.resource !== this.resource || Date.parse(row.expiresAt) <= this.now())
+      return null
     const agent = this.liveAgent(row.agentId)
     if (!agent) return null
     this.agentService.touch(agent.id)
@@ -378,7 +390,13 @@ export class OAuthService {
     const stale = this.db
       .select({ agentId: oauthTokens.agentId })
       .from(oauthTokens)
-      .where(and(eq(oauthTokens.kind, 'code'), isNull(oauthTokens.usedAt), lt(oauthTokens.expiresAt, iso(now))))
+      .where(
+        and(
+          eq(oauthTokens.kind, 'code'),
+          isNull(oauthTokens.usedAt),
+          lt(oauthTokens.expiresAt, iso(now)),
+        ),
+      )
       .all()
     for (const { agentId } of stale) {
       const others = this.db
@@ -388,7 +406,10 @@ export class OAuthService {
         .get()
       if (!others) this.revokeConnection(agentId)
     }
-    this.db.delete(oauthTokens).where(lt(oauthTokens.expiresAt, iso(now))).run()
+    this.db
+      .delete(oauthTokens)
+      .where(lt(oauthTokens.expiresAt, iso(now)))
+      .run()
     this.db
       .delete(oauthClients)
       .where(
@@ -401,7 +422,9 @@ export class OAuthService {
       .run()
     this.db
       .delete(oauthClients)
-      .where(and(eq(oauthClients.kind, 'document'), lt(oauthClients.createdAt, iso(now - DOCUMENT_TTL))))
+      .where(
+        and(eq(oauthClients.kind, 'document'), lt(oauthClients.createdAt, iso(now - DOCUMENT_TTL))),
+      )
       .run()
   }
 
@@ -454,7 +477,11 @@ export class OAuthService {
   }
 
   private markUsed(hash: string): void {
-    this.db.update(oauthTokens).set({ usedAt: iso(this.now()) }).where(eq(oauthTokens.hash, hash)).run()
+    this.db
+      .update(oauthTokens)
+      .set({ usedAt: iso(this.now()) })
+      .where(eq(oauthTokens.hash, hash))
+      .run()
   }
 
   private liveAgent(agentId: string) {
