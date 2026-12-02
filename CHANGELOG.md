@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `spec/entities.md` §12: capturing a task from outside the app's window
+  (sharing to Dingen on Android, the drawer on Linux, the field in the
+  Omarchy plugin) is an optional platform function. It makes one task in
+  the Inbox of the personal space with the rules of a new Inbox task, and
+  is no part of the feature set.
 - The server no longer grows in memory with every query: it reuses prepared
   statements (the 500 most recently used per connection). Since
   better-sqlite3 13 a statement is freed only after control returns to the

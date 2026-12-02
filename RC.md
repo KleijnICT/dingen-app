@@ -163,6 +163,16 @@ that work, not before.
 | 1.57 | Ten "Forgot password?" requests in an hour from one address                  | Ask eleven times from one browser: the answer stays the same neutral text and only ten mails are sent.                 |
 | 1.58 | A calendar feed over 10 MB and an import over 50 MB                          | Not worth a hand check; accept or drop.                                                                                |
 
+### Capturing from outside the app
+
+New in rc.1 for Linux (a drawer from the top on a shortcut) and the Omarchy
+plugin (an input field); optional per platform, entities.md §12. Checked in
+those apps; this line is what the server and the web app must show.
+
+| #    | What                                    | Check by hand                                                                                                                                                                               |
+| ---- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.59 | A captured task lands like an Inbox one | Capture "Test capture" from the Linux drawer and from the Omarchy field, once with the network off until it is captured: each shows up in the web app's Inbox, last, in the personal space. |
+
 ## 2. Known faults and limits
 
 Things that are known to be wrong or surprising today. None of them blocks
