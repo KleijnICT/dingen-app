@@ -20,6 +20,9 @@ import type { Db } from './db.js'
 import type { AppEnv } from './env.js'
 import { ingressGate, SUPERVISOR_ADDRESS } from './ingress.js'
 import { MailService } from './mail/service.js'
+import { type FetchDocument, fetchDocument } from './oauth/document.js'
+import { oauthLimits } from './oauth/limits.js'
+import { OAuthService } from './oauth/service.js'
 import { AssignmentNotifier } from './push/assigned.js'
 import { PushService, webPushSender } from './push/service.js'
 import { loadVapidKeys } from './push/vapid.js'
@@ -33,6 +36,7 @@ import { calendarRoutes } from './routes/calendars.js'
 import { dataRoutes } from './routes/data.js'
 import { invitationRoutes } from './routes/invitations.js'
 import { mcpRoutes } from './routes/mcp.js'
+import { CONSENT_PATH, oauthRoutes } from './routes/oauth.js'
 import { pushRoutes } from './routes/push.js'
 import { syncRoutes } from './routes/sync.js'
 import { SyncService } from './sync.js'
@@ -70,6 +74,27 @@ export interface AppDeps {
   publicUrl?: string | null
   /** Back-ups in Administration; without, the back-up routes answer 404. */
   backups?: BackupHost
+  /** Fetching OAuth client documents; tests give a fake one. */
+  fetchDocument?: FetchDocument
+}
+
+/**
+ * The OAuth issuer: DINGEN_PUBLIC_URL when it is https (or http on this
+ * computer, for trying it out) and has no path; else null and OAuth is off.
+ * A path prefix cannot serve the root well-known addresses (decision 5).
+ */
+export function oauthIssuer(publicUrl: string | null | undefined): string | null {
+  if (!publicUrl) return null
+  let url: URL
+  try {
+    url = new URL(publicUrl)
+  } catch {
+    return null
+  }
+  if (url.pathname !== '/' && url.pathname !== '') return null
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
+  return url.origin
 }
 
 /** Bouwt de Hono-app zonder HTTP-server of statische bestanden, zodat tests hem direct kunnen aanroepen. */
@@ -85,12 +110,17 @@ export function createApp(deps: AppDeps) {
   const auth = new AuthService(deps.db, { registration: () => readRegistration(deps.db) })
 
   const agents = new AgentService(deps.db)
+  const issuer = oauthIssuer(deps.publicUrl)
+  const oauth = issuer
+    ? new OAuthService(deps.db, agents, { issuer, fetchDocument: deps.fetchDocument ?? fetchDocument })
+    : undefined
   // First, for every path (API and web app): only does something on the ingress listener.
   app.use('*', ingressGate(auth, deps.ingressTrusted ?? [SUPERVISOR_ADDRESS]))
   const services = async (c: Context<AppEnv>, next: Next) => {
     c.set('sync', sync)
     c.set('auth', auth)
     c.set('agents', agents)
+    c.set('oauth', oauth)
     await next()
   }
 
@@ -100,6 +130,16 @@ export function createApp(deps: AppDeps) {
   app.use('/mcp', authenticate)
   const activity = new ActivityService(deps.db)
   app.route('/mcp', mcpRoutes(deps.timezone ?? 'Europe/Amsterdam', activity, deps.version))
+  if (oauth) {
+    app.use('/oauth/*', services)
+    app.route('/', oauthRoutes(oauth, oauthLimits()))
+    // The consent screen must never be shown inside another site's frame.
+    app.use(CONSENT_PATH, async (c, next) => {
+      await next()
+      c.header('content-security-policy', "frame-ancestors 'none'")
+      c.header('x-frame-options', 'DENY')
+    })
+  }
 
   app.get('/api/health', (c) => {
     const body: HealthStatus = {

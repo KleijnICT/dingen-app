@@ -1,5 +1,6 @@
 import type { AgentGrant, MemberId } from '@dingen/core'
 import type { AgentService } from './agents/service.js'
+import type { OAuthService } from './oauth/service.js'
 import type { AuthService, AuthSource, User } from './auth/service.js'
 import type { SyncService } from './sync.js'
 
@@ -19,6 +20,8 @@ export interface AppEnv {
     sync: SyncService
     auth: AuthService
     agents: AgentService
+    /** OAuth for the MCP server; undefined when it is off (no public https address). */
+    oauth: OAuthService | undefined
     /** Alleen gezet na succesvolle authenticatie. */
     user: User | undefined
     userId: string

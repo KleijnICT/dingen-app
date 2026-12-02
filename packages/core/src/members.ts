@@ -55,6 +55,11 @@ export interface Agent {
   /** Token prefix for recognition, e.g. `dgn_ab12`; null when it has no token. */
   tokenPrefix: string | null
   grants: AgentGrant[]
+  /**
+   * A connection made by signing in (OAuth): the client it was made for. It
+   * has no token to show or renew; revoking it ends the connection.
+   */
+  connection?: { clientId: string } | null
 }
 
 /** Anyone who can appear as actor or assignee. */

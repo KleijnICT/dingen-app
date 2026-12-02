@@ -4,6 +4,7 @@ import { createMiddleware } from 'hono/factory'
 import type { Access } from '../agents/access.js'
 import { hasAll } from '../agents/access.js'
 import type { AppEnv } from '../env.js'
+import { ACCESS_PREFIX } from '../oauth/service.js'
 import type { User } from './service.js'
 
 export const SESSION_COOKIE = 'dingen_session'
@@ -22,7 +23,15 @@ export const authenticate = createMiddleware<AppEnv>(async (c, next) => {
   if (ingressUser) {
     setSessionUser(c, ingressUser)
   } else if (header?.startsWith('Bearer ')) {
-    const resolved = c.get('agents').resolveToken(header.slice('Bearer '.length).trim())
+    const secret = header.slice('Bearer '.length).trim()
+    // An OAuth access token is for the MCP endpoint only (its resource); elsewhere it is nobody.
+    const oauth = c.get('oauth')
+    const resolved =
+      secret.startsWith(ACCESS_PREFIX) && oauth
+        ? c.req.path === '/mcp'
+          ? oauth.resolveAccess(secret)
+          : null
+        : c.get('agents').resolveToken(secret)
     const user = resolved ? auth.findById(resolved.userId) : null
     // A blocked account's API and agent tokens resolve to nobody (also on /mcp).
     if (resolved && user && !user.blocked) {

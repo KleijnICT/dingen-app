@@ -36,7 +36,7 @@ export const AccessQuery = z.object({ type: z.enum(['area', 'project']), id: Id 
 type Ctx = Context<AppEnv>
 
 /** Grants must point at areas and projects of this user. */
-function unknownGrant(c: Ctx, grants: AgentGrant[]): boolean {
+export function unknownGrant(c: Ctx, grants: AgentGrant[]): boolean {
   const lookup = c.get('sync').lookupFor(c.get('userId'))
   return grants.some((g) => {
     if (g.scope !== 'area' && g.scope !== 'project') return false
