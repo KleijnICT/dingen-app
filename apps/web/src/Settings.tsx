@@ -21,7 +21,9 @@ import { ReminderSettings } from './components/ReminderSettings.js'
 import { TagSettings } from './components/TagSettings.js'
 import { TwoStepSettings } from './components/TwoStepSettings.js'
 import { LOCALES, type Locale, setLocale, useLocale, useT } from './i18n/index.js'
+import { setCompletionSound, useCompletionSound } from './prefs.js'
 import type { SettingsTab } from './settingsTab.js'
+import { previewCompletionSound } from './sound.js'
 
 const TABS = [
   { id: 'general', icon: SettingsIcon },
@@ -136,6 +138,32 @@ function General() {
         </select>
       </label>
       <ReminderSettings />
+      <SoundSettings />
+    </div>
+  )
+}
+
+/** Settings → General: the sound when you check something off, on this device. */
+function SoundSettings() {
+  const t = useT()
+  const on = useCompletionSound()
+  return (
+    <div className="settings-field reminder-settings">
+      <span>{t('sound.settings.title')}</span>
+      <label className="reminder-switch">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => setCompletionSound(e.target.checked)}
+        />
+        {t('sound.settings.device')}
+      </label>
+      <p className="muted">{t('sound.settings.help')}</p>
+      <div>
+        <button type="button" className="button-secondary" onClick={previewCompletionSound}>
+          {t('sound.settings.test')}
+        </button>
+      </div>
     </div>
   )
 }

@@ -14,8 +14,6 @@ export {
   moveTask,
   setRepeat,
   stopRepeat,
-  toggleProject,
-  toggleTask,
 } from '@dingen/core'
 
 import {
@@ -26,11 +24,30 @@ import {
   moveFields,
   newTask,
   orderBetween,
-  toggleTask,
+  type Project,
+  toggleProject as toggleProjectFields,
+  toggleTask as toggleTaskFields,
 } from '@dingen/core'
 import { navigate, projectPath } from './router.js'
+import { playCompletionSound } from './sound.js'
 
 export { whenFields } from './dayparts.js'
+
+/**
+ * Completes an open task or reopens a closed one (see `toggleTask` in the core), with the soft
+ * sound when it is completed (spec/entities.md §11). Every checkbox and menu in this app goes
+ * through here or through `toggleProject`, so changes that arrive by sync never sound.
+ */
+export function toggleTask(engine: Writer, ws: Snapshot, task: Task): void {
+  if (task.status === 'open') playCompletionSound()
+  toggleTaskFields(engine, ws, task)
+}
+
+/** Completes an open project or reopens a closed one, with the sound when it is completed. */
+export function toggleProject(engine: Writer, project: Project): void {
+  if (project.status === 'open') playCompletionSound()
+  toggleProjectFields(engine, project)
+}
 
 /** Turns `task` into a project (see `convertTaskToProject`) and opens the project's page. */
 export function convertToProject(engine: Writer, ws: Snapshot, task: Task): void {

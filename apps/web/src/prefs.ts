@@ -188,3 +188,34 @@ export function setSidebarCollapsed(collapsed: boolean): void {
 export function useSidebarCollapsed(): boolean {
   return useSyncExternalStore(subscribe, readSidebarCollapsed, () => false)
 }
+
+/**
+ * The sound when you check something off (spec/entities.md §11). On unless switched off; kept
+ * per device, because whether a device may make sound depends on where it stands.
+ */
+const COMPLETION_SOUND_KEY = 'dingen.completionSound'
+/** The choice in memory, for windows that refuse storage. */
+let completionSound = true
+
+export function completionSoundOn(): boolean {
+  try {
+    return localStorage.getItem(COMPLETION_SOUND_KEY) !== '0'
+  } catch {
+    return completionSound
+  }
+}
+
+export function setCompletionSound(on: boolean): void {
+  completionSound = on
+  try {
+    if (on) localStorage.removeItem(COMPLETION_SOUND_KEY)
+    else localStorage.setItem(COMPLETION_SOUND_KEY, '0')
+  } catch {
+    // Private windows may refuse storage; the choice then lasts until reload.
+  }
+  for (const l of listeners) l()
+}
+
+export function useCompletionSound(): boolean {
+  return useSyncExternalStore(subscribe, completionSoundOn, () => true)
+}

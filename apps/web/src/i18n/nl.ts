@@ -424,6 +424,11 @@ export const nl: Messages = {
   'reminder.settings.test': 'Proefmelding sturen',
   'reminder.settings.testTitle': 'Dingen',
   'reminder.settings.testBody': 'Herinneringen werken op dit apparaat.',
+  'sound.settings.title': 'Geluid',
+  'sound.settings.device': 'Geluid als je iets afvinkt',
+  'sound.settings.help':
+    'Een zachte toon als je een taak of een project afrondt. Alleen voor dit apparaat.',
+  'sound.settings.test': 'Laat horen',
   // --- uitnodigingen ---
   'auth.error.invite_required':
     'Op deze server kun je alleen op uitnodiging een account maken. Vraag de beheerder om een uitnodigingslink.',
