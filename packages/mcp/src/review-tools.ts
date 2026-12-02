@@ -61,6 +61,7 @@ export function registerReviewTools(
       description:
         'The projects and areas that are due for review today, earliest first. Every project and every area has a review frequency (default: every week); once that time has passed since it was last marked reviewed, it is due. Someday projects are included; completed and cancelled ones are not. For each: kind, id, title, area (for projects), nextReviewOn, reviewEvery and its open tasks (an area: its loose tasks, without those of its projects). Walk through them one by one with the user: look at each, make the changes it needs, then call mark_reviewed. Change a frequency with update_project or update_area.',
       inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
     },
     () =>
       run((ws) => {
@@ -109,6 +110,7 @@ export function registerReviewTools(
         project: z.string().optional().describe('Id or exact title (case-insensitive)'),
         area: z.string().optional().describe('Id or exact title (case-insensitive)'),
       }),
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     ({ project, area }) =>
       run((ws) => {

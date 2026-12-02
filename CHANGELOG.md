@@ -47,6 +47,17 @@
 - MCP: a request in a version the server does not speak still gets 400 and
   one line in the log, now with the 2026-07-28 error "Unsupported protocol
   version: <version>" when the client sent its version in the request.
+- MCP tools, tidied before they become a promise at 1.0:
+  - `list_tasks` takes `assignedTo` and `maxDuration`, camelCase like every
+    other parameter. `assigned_to` and `max_duration` still work in 1.x.
+  - New tool `reopen_project`. `complete_project` with `reopen: true` still
+    works in 1.x.
+  - Every tool carries annotations: the reading tools `readOnlyHint`, the
+    deleting ones (and `convert_task_to_project`, which deletes the task)
+    `destructiveHint`, so a client can ask before it acts.
+  - Descriptions: the task tools say they take an id and no title,
+    `list_tasks` says what it does without `list`, and `update_project` no
+    longer offers `inbox` for a project.
 
 ## 1.0.0-beta.5
 

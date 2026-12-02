@@ -51,7 +51,7 @@ structure: the user trusts the app because every task is filed the same way.
 - **duration** is an optional estimate in whole minutes (5, 15, 30, 60, 120 or
   any other, up to 1440). Set it when the user gives one ("takes ten
   minutes"); do not guess. It helps to pick work that fits: `list_tasks` with
-  `max_duration` shows only tasks estimated at most that long.
+  `maxDuration` shows only tasks estimated at most that long.
 
 ### Repeating tasks
 
@@ -119,7 +119,7 @@ work over, not as a label.
 - `create_task` and `update_task` take `assignee`: `"me"` (you), a member id
   from `overview`, or `null` to unassign. A member can only be assigned a task
   they can see.
-- `list_tasks` with `assigned_to: "me"` (or a member id) shows what is
+- `list_tasks` with `assignedTo: "me"` (or a member id) shows what is
   assigned; combine it with `list: "today"` for "what's on my plate today".
 - Task output carries `assigneeId`. Assign tasks to the user only when they
   ask or agree, and take a task (`"me"`) when you start working on it.
@@ -157,8 +157,8 @@ How to guide a review:
 ## Tool notes
 
 - `list_tasks` filters combine: a list, a project, an area, a tag,
-  `assigned_to` or `max_duration` (minutes; tasks without a duration drop
-  out). Task output carries `daypart` and `duration` when set.
+  `assignedTo` or `maxDuration` (minutes; tasks without a duration drop
+  out). Without `list` it looks at all open tasks you can see. Task output carries `daypart` and `duration` when set.
 - `create_task` accepts `when` as `inbox`, `anytime`, `someday`, `today`,
   `tomorrow` or `YYYY-MM-DD`, plus `daypart`, `duration`, `deadline`,
   `heading`, `checklist`, `repeat` and `reminder` (`HH:MM`, or
@@ -171,8 +171,8 @@ How to guide a review:
   that time, and the evening daypart from 18:00), but use `daypart` and `reminder` instead.
 - `update_task` with `checklist` replaces the whole checklist; pass existing
   item ids to keep them. `repeat: null` stops repeating.
-- `complete_project` hides the project's open tasks from the lists; it can be
-  reopened.
+- `complete_project` hides the project's open tasks from the lists;
+  `reopen_project` brings it back.
 - `delete_project` and `delete_area` delete with all headings and tasks inside
   (like in the app) and refuse without Manage on that project or area, or on
   Everything.

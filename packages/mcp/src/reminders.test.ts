@@ -181,15 +181,17 @@ describe('daypart and duration', () => {
     expect([moved.daypart, moved.duration]).toEqual([undefined, 60])
   })
 
-  it('list_tasks filters on max_duration and drops tasks without one', async () => {
+  it('list_tasks filters on maxDuration and drops tasks without one', async () => {
     await call('create_task', { title: 'Kort klusje', when: 'today', duration: 5 })
     await call('create_task', { title: 'Lang klusje', when: 'today', duration: 90 })
     await call('create_task', { title: 'Geen schatting', when: 'today' })
     const titles = (rows: { title: string }[]) => rows.map((t) => t.title)
-    const short = titles(await call('list_tasks', { list: 'today', max_duration: 15 }))
+    const short = titles(await call('list_tasks', { list: 'today', maxDuration: 15 }))
     expect(short).toContain('Kort klusje')
     expect(short).not.toContain('Lang klusje')
     expect(short).not.toContain('Geen schatting')
+    // The name from before 1.0 still works in 1.x.
+    expect(titles(await call('list_tasks', { list: 'today', max_duration: 15 }))).toEqual(short)
     const all = titles(await call('list_tasks', { list: 'today' }))
     expect(all).toEqual(expect.arrayContaining(['Kort klusje', 'Lang klusje', 'Geen schatting']))
   })
