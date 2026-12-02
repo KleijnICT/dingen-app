@@ -14,16 +14,16 @@ Read on 2 December 2026. The MCP specification is at revision 2026-07-28;
 Claude follows the authorization specifications of 2025-03-26, 2025-06-18
 and 2025-11-25. Dingen follows 2025-11-25 and what 2026-07-28 adds.
 
-| Subject                                   | What Dingen does                                                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| OAuth 2.1                                 | Authorization code with PKCE (S256 only) and refresh tokens. Public clients only: no client secrets.               |
-| Protected resource metadata (RFC 9728)    | At `/.well-known/oauth-protected-resource/mcp` and the root form; a 401 on `/mcp` points to it.                     |
-| Authorization server metadata (RFC 8414)  | At `/.well-known/oauth-authorization-server`; `issuer` is the public address.                                       |
-| Resource indicators (RFC 8707)            | `resource`, when sent, must be `<public>/mcp`; tokens are issued for it and only accepted there.                    |
-| `iss` in the authorization response (RFC 9207) | Always sent, also with errors.                                                                                 |
-| Client ID metadata documents (CIMD)       | Supported, preferred.                                                                                               |
-| Dynamic client registration (RFC 7591)    | Supported, for clients without CIMD. Deprecated by MCP 2026-07-28; kept at least until twelve months after that.   |
-| Token revocation (RFC 7009)               | Supported, so a client can end its own connection.                                                                  |
+| Subject                                        | What Dingen does                                                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| OAuth 2.1                                      | Authorization code with PKCE (S256 only) and refresh tokens. Public clients only: no client secrets.             |
+| Protected resource metadata (RFC 9728)         | At `/.well-known/oauth-protected-resource/mcp` and the root form; a 401 on `/mcp` points to it.                  |
+| Authorization server metadata (RFC 8414)       | At `/.well-known/oauth-authorization-server`; `issuer` is the public address.                                    |
+| Resource indicators (RFC 8707)                 | `resource`, when sent, must be `<public>/mcp`; tokens are issued for it and only accepted there.                 |
+| `iss` in the authorization response (RFC 9207) | Always sent, also with errors.                                                                                   |
+| Client ID metadata documents (CIMD)            | Supported, preferred.                                                                                            |
+| Dynamic client registration (RFC 7591)         | Supported, for clients without CIMD. Deprecated by MCP 2026-07-28; kept at least until twelve months after that. |
+| Token revocation (RFC 7009)                    | Supported, so a client can end its own connection.                                                               |
 
 ## 2. When OAuth is on
 
@@ -50,16 +50,16 @@ works with a server on the local network.
 
 ## 3. Endpoints
 
-| Endpoint                                                                | Auth    | What                                                         |
-| ----------------------------------------------------------------------- | ------- | ------------------------------------------------------------ |
-| `GET /.well-known/oauth-protected-resource/mcp` (also without `/mcp`)  | none    | Resource metadata.                                           |
-| `GET /.well-known/oauth-authorization-server`                          | none    | Authorization server metadata.                               |
-| `GET /oauth/authorize`                                                  | none    | Checks the request and sends the browser to the consent screen. |
-| `POST /oauth/token`                                                     | none    | Code for tokens; refresh.                                    |
-| `POST /oauth/register`                                                  | none    | Dynamic client registration.                                 |
-| `POST /oauth/revoke`                                                    | none    | Revokes a token and its connection.                          |
-| `GET /api/oauth/requests/:id`                                           | session | What the consent screen shows.                               |
-| `POST /api/oauth/requests/:id`                                          | session | The user's answer.                                           |
+| Endpoint                                                              | Auth    | What                                                            |
+| --------------------------------------------------------------------- | ------- | --------------------------------------------------------------- |
+| `GET /.well-known/oauth-protected-resource/mcp` (also without `/mcp`) | none    | Resource metadata.                                              |
+| `GET /.well-known/oauth-authorization-server`                         | none    | Authorization server metadata.                                  |
+| `GET /oauth/authorize`                                                | none    | Checks the request and sends the browser to the consent screen. |
+| `POST /oauth/token`                                                   | none    | Code for tokens; refresh.                                       |
+| `POST /oauth/register`                                                | none    | Dynamic client registration.                                    |
+| `POST /oauth/revoke`                                                  | none    | Revokes a token and its connection.                             |
+| `GET /api/oauth/requests/:id`                                         | session | What the consent screen shows.                                  |
+| `POST /api/oauth/requests/:id`                                        | session | The user's answer.                                              |
 
 `/oauth/*` answers carry `Cache-Control: no-store`. Error bodies of the
 token, registration and revocation endpoints are `{"error": "<code>"}` as
@@ -249,11 +249,11 @@ nobody (401).
 
 ## 5. Codes and tokens
 
-| What               | Prefix | Lifetime                         | Rules                                                                                                              |
-| ------------------ | ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Authorization code | `dgc_` | 60 seconds                       | Single use, bound to the client, the redirect URI and the PKCE challenge. A second use ends the connection.       |
-| Access token       | `dga_` | 1 hour                           | Only in the `Authorization` header, only on `/mcp`.                                                                |
-| Refresh token      | `dgr_` | 90 days from its issue           | Rotates on every use. Using an old one again ends the connection (RFC 9700 §2.2.2).                                |
+| What               | Prefix | Lifetime               | Rules                                                                                                       |
+| ------------------ | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Authorization code | `dgc_` | 60 seconds             | Single use, bound to the client, the redirect URI and the PKCE challenge. A second use ends the connection. |
+| Access token       | `dga_` | 1 hour                 | Only in the `Authorization` header, only on `/mcp`.                                                         |
+| Refresh token      | `dgr_` | 90 days from its issue | Rotates on every use. Using an old one again ends the connection (RFC 9700 §2.2.2).                         |
 
 A connection that is not used for 90 days therefore expires. A code that is
 never exchanged ends its connection when it expires. The server stores
@@ -263,28 +263,28 @@ only SHA-256 hashes of codes and tokens, never the values.
 
 In memory, per client address unless said otherwise:
 
-| What                       | Limit              | Over the limit           |
-| -------------------------- | ------------------ | ------------------------ |
-| `POST /oauth/register`     | 10 per hour        | 429 `slow_down`          |
-| `GET /oauth/authorize`     | 30 per 10 minutes  | The error page           |
-| `POST /oauth/token`, `/oauth/revoke` | 60 per 10 minutes | 429 `slow_down` |
-| Fetching client documents  | 20 per hour, for the whole server | The error page |
+| What                                 | Limit                             | Over the limit  |
+| ------------------------------------ | --------------------------------- | --------------- |
+| `POST /oauth/register`               | 10 per hour                       | 429 `slow_down` |
+| `GET /oauth/authorize`               | 30 per 10 minutes                 | The error page  |
+| `POST /oauth/token`, `/oauth/revoke` | 60 per 10 minutes                 | 429 `slow_down` |
+| Fetching client documents            | 20 per hour, for the whole server | The error page  |
 
 ## 7. Risks and the answers
 
-| Risk                                                                 | Answer                                                                                                                                       |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open redirect through `redirect_uri`                                 | Exact match against the client's URIs; https or loopback only; a bad client or redirect gets an error page, never a redirect.              |
-| Consent phishing: a client that calls itself "Claude"                | The screen leads with the host the answer goes to, not the claimed name; loopback gets a warning; consent is never skipped; no framing.     |
-| Stolen authorization code                                            | PKCE S256 required, 60 seconds, single use; a second use ends the connection.                                                              |
-| Stolen refresh token                                                 | Rotation with reuse detection ends the connection; hashes only; revocable in Settings.                                                     |
-| Stolen access token                                                  | One hour; only on `/mcp`; the agent's grants limit what it reaches.                                                                        |
-| A token of another server replayed here                              | Tokens are opaque; only this server's own hashes resolve; the resource is checked when issuing and when used.                              |
-| Server-side request forgery through CIMD                             | https only, no redirects, the address checked on the connection, size and time limits, a server-wide rate limit.                           |
-| CSRF on consent                                                      | The answer needs the session and a JSON body, which a form on another site cannot send without the browser asking first; `state` is kept. |
-| A wrong `Host` header steers the metadata                            | Everything comes from `DINGEN_PUBLIC_URL`.                                                                                                 |
-| Registration flood                                                   | Rate limit, at most 50 unused registrations, removal after a day.                                                                          |
-| An agent widens its own access                                       | The consent calls and agent management take a browser session only.                                                                       |
+| Risk                                                  | Answer                                                                                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Open redirect through `redirect_uri`                  | Exact match against the client's URIs; https or loopback only; a bad client or redirect gets an error page, never a redirect.             |
+| Consent phishing: a client that calls itself "Claude" | The screen leads with the host the answer goes to, not the claimed name; loopback gets a warning; consent is never skipped; no framing.   |
+| Stolen authorization code                             | PKCE S256 required, 60 seconds, single use; a second use ends the connection.                                                             |
+| Stolen refresh token                                  | Rotation with reuse detection ends the connection; hashes only; revocable in Settings.                                                    |
+| Stolen access token                                   | One hour; only on `/mcp`; the agent's grants limit what it reaches.                                                                       |
+| A token of another server replayed here               | Tokens are opaque; only this server's own hashes resolve; the resource is checked when issuing and when used.                             |
+| Server-side request forgery through CIMD              | https only, no redirects, the address checked on the connection, size and time limits, a server-wide rate limit.                          |
+| CSRF on consent                                       | The answer needs the session and a JSON body, which a form on another site cannot send without the browser asking first; `state` is kept. |
+| A wrong `Host` header steers the metadata             | Everything comes from `DINGEN_PUBLIC_URL`.                                                                                                |
+| Registration flood                                    | Rate limit, at most 50 unused registrations, removal after a day.                                                                         |
+| An agent widens its own access                        | The consent calls and agent management take a browser session only.                                                                       |
 
 ## 8. Open question for Martien: sessions
 

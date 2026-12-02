@@ -524,17 +524,17 @@ token: what it may reach and at which level are its **grants**
 
 **Agent**
 
-| Field         | Type            | Meaning                                                                                |
-| ------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `id`          | Id              | The member id is `agent:<id>`.                                                         |
-| `name`        | string          | 1 to 100 characters.                                                                   |
-| `icon`        | icon id         |                                                                                        |
-| `color`       | colour id       |                                                                                        |
-| `createdAt`   | Instant         |                                                                                        |
-| `lastUsedAt`  | Instant or null | The last request with its current token; `null` when the current token was never used. |
-| `tokenPrefix` | string or null  | The first 10 characters of its token (`dgn_` and six more), to recognise it.           |
+| Field         | Type            | Meaning                                                                                                                       |
+| ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | Id              | The member id is `agent:<id>`.                                                                                                |
+| `name`        | string          | 1 to 100 characters.                                                                                                          |
+| `icon`        | icon id         |                                                                                                                               |
+| `color`       | colour id       |                                                                                                                               |
+| `createdAt`   | Instant         |                                                                                                                               |
+| `lastUsedAt`  | Instant or null | The last request with its current token; `null` when the current token was never used.                                        |
+| `tokenPrefix` | string or null  | The first 10 characters of its token (`dgn_` and six more), to recognise it.                                                  |
 | `connection`  | object or null  | `{ "clientId" }` for a connection made by signing in ([mcp-oauth.md](mcp-oauth.md) §4), which has no token; otherwise `null`. |
-| `grants`      | Grant[]         | One per scope.                                                                         |
+| `grants`      | Grant[]         | One per scope.                                                                                                                |
 
 **Grant**: `{ "scope": "all" | "inbox", "level" }` or
 `{ "scope": "area" | "project", "id", "level" }`, with `level` `read`,
