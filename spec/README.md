@@ -27,6 +27,26 @@ TypeScript code. Written for native clients in other languages.
 - A client records which version of the test set it passes
   (`conformance/manifest.json`, `version`).
 
+## Versions
+
+Three numbers, each with its own meaning:
+
+- **The product version**, `<major>.<minor>.<bugfix>`, from 1.0.0 on.
+  `<major>.<minor>` is the feature set and is the same for the server and
+  every client: a client carries 1.1 only when it has every function of
+  1.1. The bugfix number is per product. A bugfix release changes nothing in
+  these files except a correction. The rules are in
+  [CONTRIBUTING.md](../CONTRIBUTING.md#versioning) of the main repository;
+  the other repositories refer to them.
+- **The sync protocol version** (now 4), which only grows until 2.0, so
+  products of different minors keep syncing with each other.
+- **The version of the conformance set** (`conformance/manifest.json`,
+  `version`), which goes up whenever a case is added or changed.
+
+A new minor comes with the specification of what is new: the text here and
+the cases in the conformance set are part of that minor, and a client moves
+to it when it passes them.
+
 ## How the files stay true
 
 `conformance/*.json` is generated from `@dingen/core`
