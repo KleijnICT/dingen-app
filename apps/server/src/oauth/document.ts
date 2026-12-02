@@ -43,7 +43,9 @@ export function isDocumentClientId(id: string): boolean {
   )
 }
 
-const blocked = new BlockList()
+// Two lists: Node's BlockList lets an IPv6 rule such as ::ffff:0:0/96 match every
+// IPv4 address, so IPv4 and IPv6 rules must not share one list.
+const blocked4 = new BlockList()
 for (const [net, prefix] of [
   ['0.0.0.0', 8],
   ['10.0.0.0', 8],
@@ -60,11 +62,11 @@ for (const [net, prefix] of [
   ['224.0.0.0', 4],
   ['240.0.0.0', 4],
 ] as const)
-  blocked.addSubnet(net, prefix, 'ipv4')
+  blocked4.addSubnet(net, prefix, 'ipv4')
+const blocked6 = new BlockList()
 for (const [net, prefix] of [
   ['::', 128],
   ['::1', 128],
-  ['::ffff:0:0', 96],
   ['64:ff9b::', 96],
   ['100::', 64],
   ['2001:db8::', 32],
@@ -72,14 +74,23 @@ for (const [net, prefix] of [
   ['fe80::', 10],
   ['ff00::', 8],
 ] as const)
-  blocked.addSubnet(net, prefix, 'ipv6')
+  blocked6.addSubnet(net, prefix, 'ipv6')
 
 /** An address the server may connect to for a client document. */
 export function isPublicAddress(address: string): boolean {
   const family = isIP(address)
-  if (family === 4) return !blocked.check(address, 'ipv4')
-  if (family === 6) return !blocked.check(address, 'ipv6')
-  return false
+  if (family === 4) return !blocked4.check(address, 'ipv4')
+  if (family !== 6) return false
+  // An IPv4 address written as IPv6 (::ffff:a.b.c.d or ::ffff:xxxx:xxxx) counts as that IPv4 address.
+  const mapped = /^::ffff:(.+)$/i.exec(address)?.[1]
+  if (mapped !== undefined) {
+    if (isIP(mapped) === 4) return isPublicAddress(mapped)
+    const hex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(mapped)
+    if (!hex) return false
+    const n = (Number.parseInt(hex[1] as string, 16) << 16) | Number.parseInt(hex[2] as string, 16)
+    return isPublicAddress([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.'))
+  }
+  return !blocked6.check(address, 'ipv6')
 }
 
 /** Fetches a client document over https, with the address check in the DNS lookup itself. */
@@ -133,7 +144,8 @@ export const fetchDocument: FetchDocument = (url) =>
         res.on('end', () => {
           try {
             const doc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
-            if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('not an object')
+            if (!doc || typeof doc !== 'object' || Array.isArray(doc))
+              throw new Error('not an object')
             resolve(doc as ClientDocument)
           } catch (err) {
             reject(err)

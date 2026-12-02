@@ -19,7 +19,11 @@ export interface ConnectRequest {
 /** A new connection may edit everything by default (decision 2); the owner narrows it here. */
 export const DEFAULT_GRANTS: AgentGrant[] = [{ scope: 'all', level: 'edit' }]
 
-type Load = { kind: 'loading' } | { kind: 'gone' } | { kind: 'error'; message: string } | { kind: 'ready'; request: ConnectRequest }
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'gone' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; request: ConnectRequest }
 
 /**
  * "Connect an app": shown after an app such as Claude asked to sign in with
@@ -93,7 +97,9 @@ export function ConnectScreen({ requestId, onClose }: { requestId: string; onClo
         <h1>{t('connect.title')}</h1>
         {/* The address is what can be trusted; the name is whatever the app claims. */}
         <p className="connect-host">
-          {request.loopback ? t('connect.toThisComputer') : t('connect.to', { host: request.redirectHost })}
+          {request.loopback
+            ? t('connect.toThisComputer')
+            : t('connect.to', { host: request.redirectHost })}
         </p>
         <p className="muted small">
           {request.clientHost

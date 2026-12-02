@@ -38,7 +38,8 @@ export class WindowLimit {
   }
 
   private forget(at: number): void {
-    for (const [key, h] of this.hits) if ((h.at(-1) ?? 0) + this.windowMs <= at) this.hits.delete(key)
+    for (const [key, h] of this.hits)
+      if ((h.at(-1) ?? 0) + this.windowMs <= at) this.hits.delete(key)
   }
 }
 

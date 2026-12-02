@@ -1012,6 +1012,25 @@
                       "null"
                     ]
                   },
+                  "connection": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "clientId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "clientId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "grants": {
                     "type": "array",
                     "items": {
@@ -1124,6 +1143,7 @@
                   "createdAt",
                   "lastUsedAt",
                   "tokenPrefix",
+                  "connection",
                   "grants"
                 ],
                 "additionalProperties": false
@@ -1436,6 +1456,25 @@
                     "null"
                   ]
                 },
+                "connection": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "clientId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "clientId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "grants": {
                   "type": "array",
                   "items": {
@@ -1548,6 +1587,7 @@
                 "createdAt",
                 "lastUsedAt",
                 "tokenPrefix",
+                "connection",
                 "grants"
               ],
               "additionalProperties": false
@@ -1862,6 +1902,25 @@
                     "null"
                   ]
                 },
+                "connection": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "clientId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "clientId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "grants": {
                   "type": "array",
                   "items": {
@@ -1974,6 +2033,7 @@
                 "createdAt",
                 "lastUsedAt",
                 "tokenPrefix",
+                "connection",
                 "grants"
               ],
               "additionalProperties": false
@@ -2100,6 +2160,25 @@
                     "null"
                   ]
                 },
+                "connection": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "clientId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "clientId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "grants": {
                   "type": "array",
                   "items": {
@@ -2212,6 +2291,7 @@
                 "createdAt",
                 "lastUsedAt",
                 "tokenPrefix",
+                "connection",
                 "grants"
               ],
               "additionalProperties": false
