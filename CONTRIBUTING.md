@@ -29,4 +29,34 @@ pnpm check   # must pass: lint (Biome), build, typecheck and tests (Vitest)
   `apps/server/drizzle/`; the migration tests run it on a database of every
   earlier release.
 
+## Versioning
+
+From 1.0.0 on, the server (with the web app) and every app carry a version
+`<major>.<minor>.<bugfix>`, and the three numbers mean this:
+
+- **`<major>.<minor>` is the feature set, and it is the same number
+  everywhere.** Every product that carries 1.1 does what every other product
+  that carries 1.1 does. A new function or a change in behaviour therefore
+  goes into a new minor (1.1.x, 1.2.x), and the server and all apps share
+  that number. An app that does not have every function of 1.1 yet stays on
+  1.0.x until it does.
+- **The bugfix number is per product** and may differ: server 1.0.3 next to
+  Android 1.0.1 and Linux 1.0.5 is normal. A bugfix release holds fixes
+  only: no new function, no changed behaviour, and no change to the
+  specification ([spec/](spec/README.md)) or the conformance set other than
+  a correction of something that was wrong.
+- **Products of different minors keep working together**, because the sync
+  protocol only grows until 2.0 (see above): a 1.0 app syncs with a 1.2
+  server and the other way round, each within what it knows.
+- **Pre-releases** are `<version>-rc.N` (and `-beta.N`), per product.
+- **Two numbers are separate from the version** and keep their own count:
+  the sync protocol version (4) and the version of the conformance set
+  (`spec/conformance/manifest.json`).
+
+Until 1.0.0 nothing changes: the betas and 1.0.0-rc.1 are released together,
+with one number for the server and the apps.
+
+In the changelog, an entry of a bugfix release lists fixes only. An entry
+that describes a new function or changed behaviour belongs to a new minor.
+
 By contributing you agree that your contribution is licensed under GPL-3.0.

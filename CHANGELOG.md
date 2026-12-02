@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The version rules from 1.0.0 on are written down: `<major>.<minor>` is the
+  feature set and is the same for the server and every app, the last number
+  counts bugfix releases per product, and a bugfix release holds fixes only.
+  See "Versioning" in `CONTRIBUTING.md`; `ROADMAP.md` and `spec/README.md`
+  point to it.
+- `RC.md` lists what is still to be checked by hand, what is known to be
+  wrong and which documentation is out of date before 1.0.0-rc.1.
 - A soft sound when you check something off: one gentle strike of a small
   singing bowl when you complete a task or a project in the web app. Not
   when you reopen, cancel or delete, not for checklist items and not for

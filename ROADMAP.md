@@ -13,6 +13,11 @@ beta promises:
 - Every release migrates databases from every earlier release, with a backup
   first.
 - The MCP tools may still change until 1.0.
+- From 1.0.0 on the version number tells you what a product can do:
+  `<major>.<minor>` is the feature set and is the same for the server and
+  every app, the last number counts bugfix releases per product. So server
+  1.0.3 and an app 1.0.1 do the same things. The rules are in
+  [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
 Version 1.0.0 follows after the beta.
 

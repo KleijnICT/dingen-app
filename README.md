@@ -33,6 +33,8 @@ built-in MCP server.
 - **Repeating tasks:** on a schedule or after completion, with weekdays, end
   dates and deadlines.
 - **Checklists and notes** on every task.
+- **A soft sound** when you check something off (per device; Settings →
+  General).
 - **Review:** every project and area has a review frequency; the Review page
   lists what is due.
 - **Offline-first web app:** installable (PWA); every browser keeps a local
@@ -215,9 +217,9 @@ and install Dingen. It opens in the Home Assistant sidebar and signs you in
 with your Home Assistant user; every Home Assistant user gets their own lists.
 Port 8080 can be given a host port for the installed web app, reminders and
 MCP. The app uses this same image: when it finds `/data/options.json` (or
-`DINGEN_HA=1`) it also listens on port 8099 for Home Assistant ingress and only
-accepts the Supervisor there (`DINGEN_INGRESS_TRUSTED`, default
-`172.30.32.2`). Each release shows up as an update in Home Assistant.
+`DINGEN_HA=1`) it also listens on port 8099 (`DINGEN_INGRESS_PORT`) for Home Assistant
+ingress and only accepts the Supervisor there (`DINGEN_INGRESS_TRUSTED`,
+default `172.30.32.2`). Each release shows up as an update in Home Assistant.
 
 ### Development builds
 
@@ -665,8 +667,8 @@ A task has `daypart` (`evening` or null; only with a date; a `morning` or
   `1.0.0-beta.1+protocol.4`.
 - **Database.** Every release migrates databases from every earlier release,
   from 1.0.0-alpha.1 on, with a backup first (see [Updating](#updating)). CI
-  migrates a test database of each alpha to the latest version and checks the
-  data.
+  migrates a test database of each alpha and of 1.0.0-beta.1 to the latest
+  version and checks the data.
 - **Export files.** Every earlier export format imports; parts that no longer
   exist (the step-by-step reviews of before 1.0.0-alpha.8) are left out.
 
