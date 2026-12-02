@@ -508,18 +508,26 @@ one is still a new function, so it comes in a release candidate or a new
 minor of that product, not in a bugfix release.
 
 **What is made.** Capturing makes one new task, with the same rules as a
-new task made in the Inbox inside the app:
+new task made in the app:
 
-- `when` is `inbox`, with no project, heading or area, and no `spaceId`,
-  so the server puts it in the user's personal space (`protocol.md` §6.3).
-- It goes after the last task in the Inbox (`order`), like a new task in
-  the Inbox list.
-- The title is one line, trimmed. When more text comes in (shared text, or
-  a subject with a body) the title is the subject or the first line and
-  the rest goes into `notes`; a client may shorten a very long title and
-  then keeps the whole text in `notes`. Empty input makes no task.
-- Every other field has its default (§6): no tags, no date, no reminder,
-  no assignee. Capturing reads nothing in the text as a date, tag or list.
+- By default `when` is `inbox` and the task goes after the last task in the
+  Inbox (`order`), like a new task in the Inbox list.
+- A client may let the user pick a When while capturing, with the same
+  choices and rules as setting When on a new task in the app (`moveTask`
+  with a `when` target, `conformance/actions.json`): today (`date` of the
+  device's today), this evening (today with `daypart: "evening"`, §6.1),
+  `anytime`, `someday`, or a date. A captured task never gets a project,
+  heading or area.
+- It carries no `spaceId`, so the server puts it in the user's personal
+  space (`protocol.md` §6.3), whatever When it has.
+- The title is one line, trimmed. A client may also take notes: typed in a
+  field of their own, or, when more text comes in (shared text, or a
+  subject with a body), the title is the subject or the first line and the
+  rest goes into `notes`. A client may shorten a very long title and then
+  keeps the whole text in `notes`. Empty input makes no task.
+- Every other field has its default (§6): no tags, no reminder, no
+  deadline, no assignee. Capturing reads nothing in the title or notes as a
+  date, tag or list; a When comes only from the user's choice.
 - It is an ordinary change by the user: written locally at once, synced
   like every other change, also when the device is offline. It plays no
   sound (§11 is about checking off).

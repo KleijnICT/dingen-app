@@ -169,9 +169,9 @@ New in rc.1 for Linux (a drawer from the top on a shortcut) and the Omarchy
 plugin (an input field); optional per platform, entities.md §12. Checked in
 those apps; this line is what the server and the web app must show.
 
-| #    | What                                    | Check by hand                                                                                                                                                                               |
-| ---- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.59 | A captured task lands like an Inbox one | Capture "Test capture" from the Linux drawer and from the Omarchy field, once with the network off until it is captured: each shows up in the web app's Inbox, last, in the personal space. |
+| #    | What                                    | Check by hand                                                                                                                                                                                                                                                                                       |
+| ---- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.59 | A captured task lands like an Inbox one | Capture "Test capture" from the Linux drawer and from the Omarchy field, once with the network off until it is captured: each shows up in the web app's Inbox, last, in the personal space. Then capture one with When "this evening" and notes: it is in Today under This Evening, with the notes. |
 
 ## 2. Known faults and limits
 
