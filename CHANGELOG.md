@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Connect Claude by signing in: in claude.ai and the Claude apps you add
+  Dingen as a custom connector with its `/mcp` address, sign in to Dingen,
+  choose what Claude may reach and allow it. No token to copy. Dingen is its
+  own OAuth 2.1 server (PKCE, client ID metadata documents and dynamic
+  registration, refresh tokens that rotate); every connection becomes an
+  agent in Settings > Agents, marked "connected by signing in", where you
+  change its access or disconnect it. Needs `DINGEN_PUBLIC_URL` with `https`
+  and, for claude.ai, a server reachable from the internet; not through Home
+  Assistant ingress or under a path prefix. Agent tokens work as before.
+  `spec/mcp-oauth.md` has the details.
 - The version rules are checked by CI: a bugfix release may not change
   `spec/` (except commits marked `Spec-Correction:`) and its changelog has
   only `### Fixed`; a new minor starts at `.0` and raises the conformance

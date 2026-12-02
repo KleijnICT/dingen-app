@@ -524,16 +524,17 @@ token: what it may reach and at which level are its **grants**
 
 **Agent**
 
-| Field         | Type            | Meaning                                                                                |
-| ------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `id`          | Id              | The member id is `agent:<id>`.                                                         |
-| `name`        | string          | 1 to 100 characters.                                                                   |
-| `icon`        | icon id         |                                                                                        |
-| `color`       | colour id       |                                                                                        |
-| `createdAt`   | Instant         |                                                                                        |
-| `lastUsedAt`  | Instant or null | The last request with its current token; `null` when the current token was never used. |
-| `tokenPrefix` | string or null  | The first 10 characters of its token (`dgn_` and six more), to recognise it.           |
-| `grants`      | Grant[]         | One per scope.                                                                         |
+| Field         | Type            | Meaning                                                                                                                       |
+| ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | Id              | The member id is `agent:<id>`.                                                                                                |
+| `name`        | string          | 1 to 100 characters.                                                                                                          |
+| `icon`        | icon id         |                                                                                                                               |
+| `color`       | colour id       |                                                                                                                               |
+| `createdAt`   | Instant         |                                                                                                                               |
+| `lastUsedAt`  | Instant or null | The last request with its current token; `null` when the current token was never used.                                        |
+| `tokenPrefix` | string or null  | The first 10 characters of its token (`dgn_` and six more), to recognise it.                                                  |
+| `connection`  | object or null  | `{ "clientId" }` for a connection made by signing in ([mcp-oauth.md](mcp-oauth.md) §4), which has no token; otherwise `null`. |
+| `grants`      | Grant[]         | One per scope.                                                                                                                |
 
 **Grant**: `{ "scope": "all" | "inbox", "level" }` or
 `{ "scope": "area" | "project", "id", "level" }`, with `level` `read`,
@@ -546,7 +547,7 @@ last one counts.
 
 The MCP endpoint (`/mcp`) is where an agent connects; its address is the
 server address followed by `/mcp`. The MCP protocol itself is outside this
-file.
+file; signing in to it with OAuth is in [mcp-oauth.md](mcp-oauth.md).
 
 #### `GET /api/agents`
 
@@ -614,11 +615,11 @@ Errors: 400 `invalid_body` (with `issues`), 400 `invalid_grant`, 404
 
 Auth: session. No body. A new token for the agent; the old one stops
 working at once. **Response 200** `{ "agent": Agent, "token": "dgn_…" }`,
-as `POST /api/agents`. 404 `not_found`.
+as `POST /api/agents`. 404 `not_found`, also for a connection.
 
 #### `DELETE /api/agents/:id`
 
-Auth: session. Revokes the agent: its token stops working and it is no
+Auth: session. Revokes the agent: its token (or, for a connection, its OAuth tokens) stops working and it is no
 longer listed or a member. Its past changes stay attributed to it
 (`agent:<id>` as author and in activity); its tasks keep `assigneeId`.
 **Response 200** `{"ok": true}`; 404 `not_found` when there is no live

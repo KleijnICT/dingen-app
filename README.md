@@ -93,15 +93,15 @@ The image is built for `linux/amd64` and `linux/arm64`.
 
 ## Configuration
 
-| Variable              | Default            | Meaning                                                                                                              |
-| --------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                | `8080`             | Port the server listens on inside the container.                                                                     |
-| `DATA_DIR`            | `/data`            | Directory for the SQLite database (`dingen.db`).                                                                     |
-| `DINGEN_REGISTRATION` | `closed`           | Starting value for who may register: `closed`, `invite` or `open`.                                                   |
-| `DINGEN_TIMEZONE`     | `Europe/Amsterdam` | Time zone for "today" in the MCP, calendar appointments, reminders and the nightly backup.                           |
-| `DINGEN_BACKUPS`      | on                 | `off` turns the nightly backups off (backups before an update stay).                                                 |
-| `DINGEN_PUBLIC_URL`   | (none)             | The address people open Dingen on, e.g. `https://dingen.example.com`; needed for "Forgot password?" (links in mail). |
-| `LOG_LEVEL`           | `info`             | `debug`, `info`, `warning` or `error` (in Home Assistant: the app's `log_level` option).                             |
+| Variable              | Default            | Meaning                                                                                                                                                              |
+| --------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                | `8080`             | Port the server listens on inside the container.                                                                                                                     |
+| `DATA_DIR`            | `/data`            | Directory for the SQLite database (`dingen.db`).                                                                                                                     |
+| `DINGEN_REGISTRATION` | `closed`           | Starting value for who may register: `closed`, `invite` or `open`.                                                                                                   |
+| `DINGEN_TIMEZONE`     | `Europe/Amsterdam` | Time zone for "today" in the MCP, calendar appointments, reminders and the nightly backup.                                                                           |
+| `DINGEN_BACKUPS`      | on                 | `off` turns the nightly backups off (backups before an update stay).                                                                                                 |
+| `DINGEN_PUBLIC_URL`   | (none)             | The address people open Dingen on, e.g. `https://dingen.example.com`; needed for "Forgot password?" (links in mail) and for connecting Claude by signing in (OAuth). |
+| `LOG_LEVEL`           | `info`             | `debug`, `info`, `warning` or `error` (in Home Assistant: the app's `log_level` option).                                                                             |
 
 ### Mail (SMTP)
 
@@ -208,6 +208,11 @@ dingen.example.com {
 }
 ```
 
+For connecting Claude by signing in (OAuth), the proxy must pass
+`/.well-known/*`, `/oauth/*`, `/connect` and `/mcp` to Dingen unchanged, on
+the root of the host: Dingen under a path such as `example.com/dingen/`
+gets no OAuth. Set `DINGEN_PUBLIC_URL` to the address of the proxy.
+
 ### Home Assistant
 
 Dingen also runs as a Home Assistant app (add-on), on Home Assistant OS or
@@ -220,6 +225,10 @@ MCP. The app uses this same image: when it finds `/data/options.json` (or
 `DINGEN_HA=1`) it also listens on port 8099 (`DINGEN_INGRESS_PORT`) for Home Assistant
 ingress and only accepts the Supervisor there (`DINGEN_INGRESS_TRUSTED`,
 default `172.30.32.2`). Each release shows up as an update in Home Assistant.
+Connecting claude.ai by signing in does not work through Home Assistant
+ingress: give port 8080 a host port, put your own reverse proxy with HTTPS in
+front of it and set the app's `public_url` option (see
+[HTTPS and reverse proxies](#https-and-reverse-proxies)).
 
 ### Development builds
 
@@ -341,7 +350,19 @@ the task had none). Tags with the same name in one space become one tag. The ans
 
 ## Connecting Claude (MCP)
 
-Sign in, open **Settings** (bottom left) → **Agents** and create an agent: a
+**claude.ai and the Claude apps** (desktop, mobile): add a custom connector
+with the address `https://dingen.example.com/mcp`. Claude sends you to
+Dingen, where you sign in and choose what it may reach (Everything at Edit
+to start with; see [Agents](#agents)), then Allow. No token to copy. This
+needs `DINGEN_PUBLIC_URL` set to an `https` address, and for claude.ai the
+server must be reachable from the internet (port 443); Claude Code signs in
+the same way and also reaches a server on your own network, still over
+`https`. Each
+connection becomes an agent in **Settings** → **Agents**, marked "connected
+by signing in", where you change its access or disconnect it. The details
+are in [spec/mcp-oauth.md](spec/mcp-oauth.md).
+
+**With a token**: sign in, open **Settings** (bottom left) → **Agents** and create an agent: a
 name, an icon and a colour, and what it may reach (see [Agents](#agents)). Dingen
 shows its token once (it starts with `dgn_`); that token is what you give Claude.
 
@@ -460,6 +481,9 @@ projects (tag names are always visible). Moving something to a place outside
 the scope is refused. Only you create agents and change their access; an
 agent with Manage cannot.
 
+A connection made by signing in has no token to renew: **Disconnect** ends
+it and the app has to ask again.
+
 **Rotate** gives an agent a new token and stops the old one; **Revoke** stops
 the agent for good, while its past changes stay attributed to it. Tokens from
 before agents existed became agents with the same name, scope Everything and
@@ -547,8 +571,8 @@ An example file is in [examples/import-example.csv](examples/import-example.csv)
 - No sharing of areas and projects with other people yet; that comes after
   the beta.
 - Calendars are read-only ICS feeds; no CalDAV.
-- MCP over HTTP needs an agent token; OAuth for claude.ai connectors is not
-  supported yet.
+- Connecting Claude by signing in (OAuth) needs Dingen on its own `https`
+  address: not under a path prefix and not through Home Assistant ingress.
 
 ## Development
 
