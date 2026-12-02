@@ -85,8 +85,12 @@ is made. Measured against the last final release (`vX.Y.Z` without `-`):
 ### Image tags
 
 Every release gets its version tag (`1.0.1`, `1.1.0-rc.1`). Only a final
-release also becomes `latest` and `<major>.<minor>`; a release candidate
-becomes `rc`. Production follows `latest`, so a release candidate is not
-rolled out there unless the repository variable `PROD_FOLLOWS_RC` is `true`.
+release also becomes `latest` and `<major>.<minor>`. `rc` is the newest
+release candidate or final release, whichever came last, so a server on
+`rc` also gets the final release. Production is rolled out for every final
+release, and for a release candidate only while the repository variable
+`PROD_FOLLOWS_RC` is `true`. The Home Assistant app uses the version tags,
+so it offers candidates as well. The order of steps around a release
+candidate on production is in [RC.md](RC.md#5-production-on-the-release-candidate).
 
 By contributing you agree that your contribution is licensed under GPL-3.0.

@@ -4,10 +4,12 @@ name: Release
 # run fails if that version was already released or breaks the version rules
 # (CONTRIBUTING.md, Versioning), so bump it on develop first.
 # Image tags: every release gets its version tag. Only a final release
-# (X.Y.Z, no "-") becomes :latest and X.Y; a release candidate (-rc.N)
-# becomes :rc. Production runs :latest, so it is only rolled out for a final
-# release, unless the repository variable PROD_FOLLOWS_RC is "true" (then
-# production must run :rc, set in the infra compose file).
+# (X.Y.Z, no "-") becomes :latest and X.Y. :rc is the newest release
+# candidate or final release, whichever came last, so a server on :rc also
+# gets the final release. A beta or alpha moves neither. Production is rolled
+# out for a final release, and for a candidate only when the repository
+# variable PROD_FOLLOWS_RC is "true" (then production runs :rc, set in the
+# infra compose file). The Home Assistant app uses the version tags.
 on:
   push:
     branches: [main]
@@ -86,7 +88,7 @@ jobs:
             type=semver,pattern={{version}},value=${{ needs.version.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.final == 'true' }}
             type=raw,value=latest,enable=${{ needs.version.outputs.final == 'true' }}
-            type=raw,value=rc,enable=${{ needs.version.outputs.rc == 'true' }}
+            type=raw,value=rc,enable=${{ needs.version.outputs.rc == 'true' || needs.version.outputs.final == 'true' }}
           labels: |
             org.opencontainers.image.title=Dingen
             org.opencontainers.image.description=Self-hosted GTD task manager with an offline-first web app and a built-in MCP server

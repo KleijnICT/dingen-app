@@ -227,7 +227,7 @@ Every push to the `develop` branch publishes `ghcr.io/kleijnict/dingen:develop`
 (and `sha-<commit>`). Use it to try changes before they are released; it can
 break. Every release has its version tag (`1.0.1`, `1.1.0-rc.1`). `latest`
 and `<major>.<minor>` (for example `1.0`) are the newest final release; `rc`
-is the newest release candidate.
+is the newest release candidate or final release, whichever came last.
 
 ## Updating
 

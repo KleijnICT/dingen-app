@@ -7,9 +7,10 @@
   only `### Fixed`; a new minor starts at `.0` and raises the conformance
   set; `spec/conformance/manifest.json` names its `featureSet`, which must
   match the version. See "What CI checks" in `CONTRIBUTING.md`.
-- Image tags: only a final release becomes `:latest` (and `X.Y`); a release
-  candidate becomes `:rc`. Production is no longer rolled out for a
-  pre-release.
+- Image tags: only a final release becomes `:latest` (and `X.Y`). `:rc` is
+  the newest release candidate or final release, whichever came last.
+  Production is rolled out for a candidate only while the repository
+  variable `PROD_FOLLOWS_RC` is `true`.
 - The version rules from 1.0.0 on are written down: `<major>.<minor>` is the
   feature set and is the same for the server and every app, the last number
   counts bugfix releases per product, and a bugfix release holds fixes only.

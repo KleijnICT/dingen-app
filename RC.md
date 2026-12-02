@@ -259,3 +259,65 @@ Fixed in the same change as this file: the README now names the sound and
 `DINGEN_INGRESS_PORT`, and no longer says that CI migrates "each alpha"
 only; `CONTRIBUTING.md`, `ROADMAP.md` and `spec/README.md` have the version
 rules from 1.0.0 on.
+
+## 5. Production on the release candidate
+
+Decided: production (doe.dingen.app) runs the release candidate. The image
+tag `rc` is the newest candidate or final release, whichever came last; the
+release workflow rolls production out for a candidate only while the
+repository variable `PROD_FOLLOWS_RC` is `true`. Portainer takes the compose
+file from `main` of `KleijnICT/infra` at every rollout, and only rolls out on
+the webhook (or by hand); merging in infra alone changes nothing on the
+server. The same steps, in Dutch, are in `docs/dingen-releasestraat.md` of
+the infra repository.
+
+### At 1.0.0-rc.1
+
+1. **Back-up.** `docker exec -u node dingen-prod dingen backup` on the
+   server (a `manual` back-up in `/data/backups`), and check that last
+   night's Duplicati run has the volume `dingen-prod-data`.
+2. **Make `rc` exist before production asks for it.** Until rc.1 there is no
+   `rc` tag. Point it at the image production runs now:
+   `docker buildx imagetools create -t ghcr.io/kleijnict/dingen:rc ghcr.io/kleijnict/dingen:1.0.0-beta.5`.
+3. **Merge the infra pull request** that sets `dingen-prod` to `:rc`. Then in
+   Portainer, Stacks → dingen-prod → "Pull and redeploy" with "Re-pull
+   image" on. `https://doe.dingen.app/api/health` still reports 1.0.0-beta.5:
+   Portainer finds `rc`, and nothing changed for the users.
+4. **Set the variable**: `gh variable set PROD_FOLLOWS_RC --body true -R KleijnICT/dingen-app`.
+5. **Release rc.1**: version `1.0.0-rc.1` with its changelog entry on
+   `develop`, then `develop` into `main`. The workflow pushes the image
+   (`1.0.0-rc.1` and `rc`), calls the webhook and waits until
+   `/api/health` reports the new build.
+6. **Check**: the health answer has the new version; sign in, open Today, run
+   1.45 and 1.50 of this list.
+
+If step 5's rollout fails: Portainer "Pull and redeploy" by hand. To go back,
+set the compose file to `ghcr.io/kleijnict/dingen:1.0.0-beta.5` and put the
+`pre-update` back-up of step 5 back if the update migrated the database (see
+the README, Restoring); a migrated database does not run on the older
+version.
+
+Steps 2 and 3 can be done days before the release: with `rc` on beta.5 any
+rollout in between gives the same image. Without step 2, a rollout between
+step 3 and step 5 fails (the tag does not exist yet; the running container
+stays).
+
+### Further candidates (rc.2, …)
+
+Nothing to do: the variable stays `true`, each candidate moves `rc` and is
+rolled out. Make a back-up first when the candidate migrates the database.
+
+### At 1.0.0
+
+1. **Back-up**, as above.
+2. **Release 1.0.0.** It becomes `latest`, `1.0` and also `rc`, and the
+   workflow rolls production out: production, still on `rc`, gets 1.0.0.
+3. **Afterwards, in any order**: remove the variable
+   (`gh variable delete PROD_FOLLOWS_RC -R KleijnICT/dingen-app`), and set
+   `dingen-prod` back to `:latest` in infra (a pull request to `main`; both
+   tags are then the same image, so a rollout in between changes nothing).
+   Then "Pull and redeploy" once and check `/api/health`.
+
+Remove the variable before the next candidate (1.1.0-rc.1) if production
+should stay on 1.0 until 1.1.0; leave production on `rc` and the variable on
+if it should run every candidate from then on.
