@@ -9,6 +9,7 @@ import { accessOf } from '../auth/middleware.js'
 import type { AppEnv } from '../env.js'
 import { logRefusal } from '../refusal.js'
 import type { SyncService } from '../sync.js'
+import { challenge } from './oauth.js'
 
 /**
  * MCP over Streamable HTTP, in the server itself: Claude Code connects to
@@ -35,6 +36,9 @@ export function mcpRoutes(timezone: string, activity: ActivityService, version: 
   app.all('/', async (c) => {
     // Only tokens, never the session cookie: a web page must not be able to drive the MCP.
     if (!c.get('user') || c.get('authSource') !== 'token') {
+      // With OAuth on, the challenge tells a client where to sign in (RFC 9728).
+      const oauth = c.get('oauth')
+      if (oauth) c.header('www-authenticate', challenge(oauth))
       return c.json({ error: 'unauthorized' }, 401)
     }
     const transport = new ServiceTransport(c.get('sync'), c.get('agents'), accessOf(c), activity)

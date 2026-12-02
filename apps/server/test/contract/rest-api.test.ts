@@ -175,6 +175,7 @@ const Agent = z.strictObject({
   createdAt: Iso,
   lastUsedAt: Iso.nullable(),
   tokenPrefix: z.string().nullable(),
+  connection: z.strictObject({ clientId: z.string() }).nullable(),
   grants: z.array(Grant),
 })
 const AgentWithToken = z.strictObject({ agent: Agent, token: z.string().startsWith('dgn_') })

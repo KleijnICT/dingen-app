@@ -183,6 +183,13 @@ export const agents = sqliteTable(
     color: text('color').notNull(),
     createdAt: text('created_at').notNull(),
     revokedAt: text('revoked_at'),
+    /**
+     * For a connection made by signing in (OAuth): the client it was made for.
+     * Null for an agent with a token made in Settings.
+     */
+    oauthClientId: text('oauth_client_id'),
+    /** Connections only: when its access token was last used (agents with a token keep it there). */
+    lastUsedAt: text('last_used_at'),
   },
   (t) => [index('agents_user_idx').on(t.userId)],
 )
@@ -320,4 +327,46 @@ export const totpRecoveryCodes = sqliteTable(
     usedAt: text('used_at'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.codeHash] })],
+)
+
+/**
+ * OAuth clients (MCP connectors): registered (DCR) or known by their client
+ * ID metadata document (CIMD), whose `id` is then that document's URL.
+ */
+export const oauthClients = sqliteTable('oauth_clients', {
+  id: text('id').primaryKey(),
+  kind: text('kind').notNull().$type<'registered' | 'document'>(),
+  name: text('name').notNull(),
+  /** JSON array of the exact redirect URIs. */
+  redirectUris: text('redirect_uris').notNull(),
+  createdAt: text('created_at').notNull(),
+  /** When a user first allowed it; a registration that never gets this is removed after a day. */
+  consentedAt: text('consented_at'),
+})
+
+/**
+ * Authorization codes and tokens of OAuth connections; only SHA-256 hashes.
+ * A connection is an agent (`agents.oauth_client_id`); revoking the agent
+ * deletes its rows.
+ */
+export const oauthTokens = sqliteTable(
+  'oauth_tokens',
+  {
+    hash: text('hash').primaryKey(),
+    kind: text('kind').notNull().$type<'code' | 'access' | 'refresh'>(),
+    agentId: text('agent_id')
+      .notNull()
+      .references(() => agents.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    /** The MCP address the token is for (RFC 8707). */
+    resource: text('resource').notNull(),
+    /** Codes only: the redirect URI and the PKCE S256 challenge. */
+    redirectUri: text('redirect_uri'),
+    codeChallenge: text('code_challenge'),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    /** Codes and refresh tokens are single use: set when used; a second use revokes the connection. */
+    usedAt: text('used_at'),
+  },
+  (t) => [index('oauth_tokens_agent_idx').on(t.agentId)],
 )

@@ -12,7 +12,7 @@ import {
 } from '@dingen/core'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Db } from '../db.js'
-import { agentGrants, agents, apiTokens, users } from '../schema.js'
+import { agentGrants, agents, apiTokens, oauthTokens, users } from '../schema.js'
 import type { MemberGrants } from './access.js'
 
 export const TOKEN_PREFIX = 'dgn_'
@@ -129,9 +129,10 @@ export class AgentService {
         icon: r.icon,
         color: r.color,
         createdAt: r.createdAt,
-        lastUsedAt: token?.lastUsedAt ?? null,
+        lastUsedAt: token?.lastUsedAt ?? r.lastUsedAt ?? null,
         tokenPrefix: token?.prefix ?? null,
         grants: grants.filter((g) => g.agentId === r.id).map(toGrant),
+        connection: r.oauthClientId ? { clientId: r.oauthClientId } : null,
       }
     })
   }
@@ -195,10 +196,49 @@ export class AgentService {
     return this.get(userId, agentId)
   }
 
-  /** A new token for the agent; the old one stops working. */
+  /**
+   * An agent for a connection made by signing in (OAuth): no API token; its
+   * access comes from the OAuth tokens (oauth/service.ts).
+   */
+  createConnection(
+    userId: string,
+    input: AgentInput & { oauthClientId: string },
+  ): { agent: Agent } {
+    const id = ulid()
+    this.db.transaction((tx) => {
+      tx.insert(agents)
+        .values({
+          id,
+          userId,
+          name: input.name,
+          icon: input.icon,
+          color: input.color,
+          createdAt: new Date().toISOString(),
+          oauthClientId: input.oauthClientId,
+        })
+        .run()
+      const grants = normalizeGrants(input.grants)
+      if (grants.length > 0)
+        tx.insert(agentGrants)
+          .values(grants.map((g) => grantRow(id, g)))
+          .run()
+    })
+    return { agent: this.get(userId, id) as Agent }
+  }
+
+  /** Notes that a connection was used just now. */
+  touch(agentId: string): void {
+    this.db
+      .update(agents)
+      .set({ lastUsedAt: new Date().toISOString() })
+      .where(eq(agents.id, agentId))
+      .run()
+  }
+
+  /** A new token for the agent; the old one stops working. Not for a connection. */
   rotate(userId: string, agentId: string): { agent: Agent; token: string } | null {
     const row = this.liveRow(userId, agentId)
-    if (!row) return null
+    if (!row || row.oauthClientId) return null
     const token = this.db.transaction((tx) => this.issueToken(tx, userId, agentId, row.name))
     return { agent: this.get(userId, agentId) as Agent, token }
   }
@@ -212,6 +252,7 @@ export class AgentService {
         .where(eq(agents.id, agentId))
         .run()
       tx.delete(apiTokens).where(eq(apiTokens.agentId, agentId)).run()
+      tx.delete(oauthTokens).where(eq(oauthTokens.agentId, agentId)).run()
     })
     return true
   }
