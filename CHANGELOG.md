@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The server no longer grows in memory with every query: it reuses prepared
+  statements (the 500 most recently used per connection). Since
+  better-sqlite3 13 a statement is freed only after control returns to the
+  event loop (WiseLibs/better-sqlite3#1535), and drizzle prepares a new one
+  per query, so a push of 1000 changes held on to about 22 MB outside the JS
+  heap.
 - Connect Claude by signing in: in claude.ai and the Claude apps you add
   Dingen as a custom connector with its `/mcp` address, sign in to Dingen,
   choose what Claude may reach and allow it. No token to copy. Dingen is its
