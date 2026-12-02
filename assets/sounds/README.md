@@ -16,16 +16,18 @@ the licence of this repository, like the script.
 
 ```sh
 node scripts/sounds/make.mjs                       # writes assets/sounds/complete.wav
-node scripts/sounds/make.mjs --all some/folder     # every candidate, to compare
 node scripts/sounds/make.mjs --check some/file.wav # length, level, fades and tones of a file
 ```
 
-The script holds five candidates: `a` (a small high bowl, 1.4 s), `a-short`
-(the same bowl with a shorter tail, 0.9 s: the one in use), `a-shorter`
-(0.6 s), `b` (a deeper, warmer bowl) and `c` (a soft bell with a short
-tail). `DEFAULT` in the script says which one becomes `complete.wav`. To
-change the sound, change the script and run it again; a test in `apps/web`
-fails when the file and the script no longer agree.
+To change the sound, change the numbers in the script and run it again; a
+test in `apps/web` fails when the file and the script no longer agree.
 
-A client that needs another container (Ogg, AAC) converts this file when it
-is built; the WAV stays the source.
+## One file for every client
+
+WAV is the one format that the web (Web Audio), Linux (GStreamer, PipeWire),
+Android (`SoundPool`, a file in `res/raw`) and Apple (`AVAudioPlayer`,
+system sounds) all play as it is, without a decoder to wait for, and at 79 kB
+there is nothing to gain from compressing it. So there is one file and no
+copies that could drift apart. A client copies `complete.wav` from here when
+it is built; one that should ever need another container converts this file
+then, and the WAV stays the source.
