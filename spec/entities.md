@@ -20,6 +20,7 @@ How entities are created, changed and synced is in [protocol.md](protocol.md).
 9. [Repeating tasks](#9-repeating-tasks)
 10. [Which list a task is in](#10-which-list-a-task-is-in)
 11. [Checking off, undoing and counts](#11-checking-off-undoing-and-counts)
+12. [Capturing from outside the app](#12-capturing-from-outside-the-app)
 
 ## 1. Rules for every entity
 
@@ -489,3 +490,47 @@ or drawer) shows a count, hidden when it is zero:
 
 The other lists show no count. Where a client folds the sidebar to icons
 only, it shows no counts there.
+
+## 12. Capturing from outside the app
+
+A client may let the user capture a task without opening the app's window:
+for example sharing text to Dingen from another app (Android), a drawer
+that drops down from the top of the screen on a keyboard shortcut (Linux),
+or an input field in the desktop shell (the Omarchy plugin). This is
+behaviour in the user interface, not in the conformance set.
+
+**Optional, per platform.** Which of these a client offers, and how it
+looks, is up to the platform. A client without any of them is complete.
+They are no part of the feature set: two products of the same
+`<major>.<minor>` do the same with the data, whether or not either one can
+capture from outside its window (`CONTRIBUTING.md`, "Versioning"). Adding
+one is still a new function, so it comes in a release candidate or a new
+minor of that product, not in a bugfix release.
+
+**What is made.** Capturing makes one new task, with the same rules as a
+new task made in the app:
+
+- By default `when` is `inbox` and the task goes after the last task in the
+  Inbox (`order`), like a new task in the Inbox list.
+- A client may let the user pick a When while capturing, with the same
+  choices and rules as setting When on a new task in the app (`moveTask`
+  with a `when` target, `conformance/actions.json`): today (`date` of the
+  device's today), this evening (today with `daypart: "evening"`, §6.1),
+  `anytime`, `someday`, or a date. A captured task never gets a project,
+  heading or area.
+- It carries no `spaceId`, so the server puts it in the user's personal
+  space (`protocol.md` §6.3), whatever When it has.
+- The title is one line, trimmed. A client may also take notes: typed in a
+  field of their own, or, when more text comes in (shared text, or a
+  subject with a body), the title is the subject or the first line and the
+  rest goes into `notes`. A client may shorten a very long title and then
+  keeps the whole text in `notes`. Empty input makes no task.
+- Every other field has its default (§6): no tags, no reminder, no
+  deadline, no assignee. Capturing reads nothing in the title or notes as a
+  date, tag or list; a When comes only from the user's choice.
+- It is an ordinary change by the user: written locally at once, synced
+  like every other change, also when the device is offline. It plays no
+  sound (§11 is about checking off).
+
+A client may then show the new task to edit, or only confirm that it was
+made; either way the task already exists.

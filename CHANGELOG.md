@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `spec/entities.md` §12: capturing a task from outside the app's window
+  (sharing to Dingen on Android, the drawer on Linux, the field in the
+  Omarchy plugin) is an optional platform function. It makes one task in
+  the personal space: in the Inbox by default, or with a When the user
+  picks (today, this evening, anytime, someday, a date) and optional notes,
+  with the rules of a new task in the app. It is no part of the feature
+  set.
 - The server no longer grows in memory with every query: it reuses prepared
   statements (the 500 most recently used per connection). Since
   better-sqlite3 13 a statement is freed only after control returns to the
