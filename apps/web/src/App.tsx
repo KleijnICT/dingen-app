@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AuthScreen } from './AuthScreen.js'
-import { connectRequestFromLocation } from './connect.js'
-import { ConnectScreen } from './ConnectScreen.js'
 import { type AuthStatus, api, errorText, type User } from './api.js'
+import { ConnectScreen } from './ConnectScreen.js'
+import { connectRequestFromLocation } from './connect.js'
 import { useT } from './i18n/index.js'
 import { reloadForOutdated } from './pwa.js'
 import { resetFromSearch } from './reset.js'
@@ -20,7 +20,9 @@ export function App() {
   const t = useT()
   const [state, setState] = useState<State>({ kind: 'loading' })
   // An app asked to connect (OAuth): after signing in, the consent screen comes first.
-  const [connectRequest, setConnectRequest] = useState(() => connectRequestFromLocation(window.location))
+  const [connectRequest, setConnectRequest] = useState(() =>
+    connectRequestFromLocation(window.location),
+  )
   // signIn and bootstrap refer to each other; the ref breaks the cycle.
   const bootstrapRef = useRef<() => Promise<void>>(async () => {})
 
