@@ -1,5 +1,5 @@
 import { ACTIVITY_KINDS, type ActivityItem, addDays, type Member, SYSTEM_ACTOR } from '@dingen/core'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { ActivityFilter, DingenClient } from './client.js'
 
@@ -22,7 +22,7 @@ export function registerActivityTool(server: McpServer, client: DingenClient): v
       title: 'Activity (Logbook)',
       description:
         'What happened, newest first: tasks, projects, headings and areas that were added, completed, reopened, changed or deleted, and by whom (you or an agent). Filter on kind, on who did it and on a period. Answers questions like "what did the research agent do yesterday?". For more, call again with `before` set to the `nextBefore` it gives.',
-      inputSchema: {
+      inputSchema: z.object({
         kinds: z.array(z.enum(ACTIVITY_KINDS)).optional().describe('Only these kinds'),
         who: z
           .string()
@@ -34,7 +34,7 @@ export function registerActivityTool(server: McpServer, client: DingenClient): v
         until: DayInput.optional().describe('Up to the end of this day (or this instant)'),
         before: z.number().int().min(1).optional().describe('The nextBefore of an earlier call'),
         limit: z.number().int().min(1).max(100).default(30),
-      },
+      }),
     },
     async (input) => {
       try {

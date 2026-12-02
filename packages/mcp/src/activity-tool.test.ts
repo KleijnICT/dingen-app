@@ -1,6 +1,5 @@
 import type { ActivityItem, Member } from '@dingen/core'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { formatActivity, instant, resolveWho } from './activity-tool.js'
 import { type ActivityFilter, activityQuery, DingenClient, type SyncTransport } from './client.js'

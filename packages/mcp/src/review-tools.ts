@@ -8,7 +8,7 @@ import {
   type Task,
   views,
 } from '@dingen/core'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { DingenClient } from './client.js'
 
@@ -60,7 +60,7 @@ export function registerReviewTools(
       title: 'What is due for review',
       description:
         'The projects and areas that are due for review today, earliest first. Every project and every area has a review frequency (default: every week); once that time has passed since it was last marked reviewed, it is due. Someday projects are included; completed and cancelled ones are not. For each: kind, id, title, area (for projects), nextReviewOn, reviewEvery and its open tasks (an area: its loose tasks, without those of its projects). Walk through them one by one with the user: look at each, make the changes it needs, then call mark_reviewed. Change a frequency with update_project or update_area.',
-      inputSchema: {},
+      inputSchema: z.object({}),
     },
     () =>
       run((ws) => {
@@ -105,10 +105,10 @@ export function registerReviewTools(
       title: 'Mark a project or area as reviewed',
       description:
         'Marks one project or area as reviewed (sets its reviewedAt to now), as the "Reviewed" button in the app does. It then leaves review_queue and comes back one review frequency from today. Do this after the user has looked at it and any changes are made. Pass exactly one of `project` or `area`.',
-      inputSchema: {
+      inputSchema: z.object({
         project: z.string().optional().describe('Id or exact title (case-insensitive)'),
         area: z.string().optional().describe('Id or exact title (case-insensitive)'),
-      },
+      }),
     },
     ({ project, area }) =>
       run((ws) => {

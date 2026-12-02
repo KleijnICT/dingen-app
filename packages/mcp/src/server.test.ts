@@ -1,7 +1,6 @@
 import type { Change } from '@dingen/core'
 import { SYNC_PROTOCOL } from '@dingen/core'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DingenClient } from './client.js'
 import { MemoryTransport } from './memory-transport.js'
