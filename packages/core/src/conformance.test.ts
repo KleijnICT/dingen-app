@@ -57,6 +57,13 @@ import * as views from './views.js'
  */
 const CONFORMANCE_VERSION = 5
 
+/**
+ * The feature set (`<major>.<minor>` of the product version) this set describes. A new minor
+ * raises it together with `CONFORMANCE_VERSION`; the release workflow checks that it matches the
+ * version (CONTRIBUTING.md, Versioning).
+ */
+const FEATURE_SET = '1.0'
+
 const DIR = '../../../spec/conformance'
 
 interface Case {
@@ -2584,6 +2591,7 @@ describe('conformance test set', () => {
   it('the manifest lists every suite', async () => {
     const manifest = {
       version: CONFORMANCE_VERSION,
+      featureSet: FEATURE_SET,
       syncProtocol: SYNC_PROTOCOL,
       suites: suites.map((s) => ({
         suite: s.suite,

@@ -8,6 +8,19 @@ on:
   pull_request:
 
 jobs:
+  version-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The rules compare with earlier releases: all history and tags.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Version rules (CONTRIBUTING.md, Versioning)
+        run: node .github/scripts/version-rules.mjs ci
+
   check:
     runs-on: ubuntu-latest
     steps:

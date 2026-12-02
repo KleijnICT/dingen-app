@@ -41,11 +41,31 @@ Three numbers, each with its own meaning:
 - **The sync protocol version** (now 4), which only grows until 2.0, so
   products of different minors keep syncing with each other.
 - **The version of the conformance set** (`conformance/manifest.json`,
-  `version`), which goes up whenever a case is added or changed.
+  `version`), which goes up whenever a case is added or changed. The same
+  file says which feature set it describes, as `featureSet` (`"1.0"`).
 
 A new minor comes with the specification of what is new: the text here and
 the cases in the conformance set are part of that minor, and a client moves
 to it when it passes them.
+
+### Checks for the app repositories
+
+The main repository checks its own releases (CONTRIBUTING.md, "What CI
+checks"). Every app and the shared core `dingen-core` should check the same
+in its own CI, against its own last final release:
+
+1. **Version.** `<major>.<minor>.<bugfix>` with an optional `-beta.N` or
+   `-rc.N`, higher than every earlier release of that product. The core is
+   tagged `core-v<version>`.
+2. **Feature set.** The product's `<major>.<minor>` equals `featureSet` in
+   the copy of `conformance/manifest.json` whose cases it passes. An app
+   that does not pass every case of 1.1 yet keeps the 1.0 copy and stays on
+   1.0.x.
+3. **Bugfix releases.** The copy of the specification and the conformance
+   set does not change between two releases with the same `<major>.<minor>`,
+   except for commits marked `Spec-Correction:` in the main repository. A
+   newer copy with another `featureSet` means a new minor.
+4. **Changelog.** The section of a bugfix release has only `### Fixed`.
 
 ## How the files stay true
 
