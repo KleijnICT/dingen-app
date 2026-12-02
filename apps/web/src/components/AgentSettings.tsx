@@ -153,11 +153,18 @@ export function AgentSettings() {
                       }),
                     })
                   : t('agents.unused')}
-                {agent.tokenPrefix && (
+                {agent.connection ? (
                   <>
                     {' · '}
-                    <code>{agent.tokenPrefix}…</code>
+                    {t('agents.connected')}
                   </>
+                ) : (
+                  agent.tokenPrefix && (
+                    <>
+                      {' · '}
+                      <code>{agent.tokenPrefix}…</code>
+                    </>
+                  )
                 )}
               </span>
             </button>
@@ -167,17 +174,24 @@ export function AgentSettings() {
               label={t('agents.actions', { name: agent.name })}
               items={[
                 { label: t('agents.edit'), icon: Pencil, onSelect: () => setEditing(agent) },
+                // A connection has no token of its own: it signs in again instead.
+                ...(agent.connection
+                  ? []
+                  : [
+                      {
+                        label: t('agents.rotate'),
+                        icon: KeyRound,
+                        confirm: t('agents.rotateQuestion', { name: agent.name }),
+                        onSelect: () => void rotate(agent),
+                      },
+                    ]),
                 {
-                  label: t('agents.rotate'),
-                  icon: KeyRound,
-                  confirm: t('agents.rotateQuestion', { name: agent.name }),
-                  onSelect: () => void rotate(agent),
-                },
-                {
-                  label: t('agents.revoke'),
+                  label: agent.connection ? t('agents.disconnect') : t('agents.revoke'),
                   icon: Trash2,
                   danger: true,
-                  confirm: t('agents.revokeQuestion', { name: agent.name }),
+                  confirm: agent.connection
+                    ? t('agents.disconnectQuestion', { name: agent.name })
+                    : t('agents.revokeQuestion', { name: agent.name }),
                   onSelect: () => void revoke(agent),
                 },
               ]}
@@ -233,27 +247,12 @@ interface EditorProps {
 /** Create or edit an agent: name, look and access. */
 function AgentEditor({ agent, onCancel, onSaved }: EditorProps) {
   const t = useT()
-  const ws = useWorkspace()
-  const label = useScopeLabel()
   const [name, setName] = useState(agent?.name ?? '')
   const [icon, setIcon] = useState(agent?.icon ?? 'bot')
   const [color, setColor] = useState(agent?.color ?? 'gray')
   const [grants, setGrants] = useState<AgentGrant[]>(agent ? sortGrants(agent.grants) : [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const taken = new Set(grants.map(scopeKey))
-  const areas = views.openAreas(ws.areas)
-  const looseProjects = views.projectsOf(ws.projects, null)
-  const option = (s: AgentScope, text: string) => (
-    <option key={scopeKey(s)} value={scopeKey(s)} disabled={taken.has(scopeKey(s))}>
-      {text}
-    </option>
-  )
-
-  function setLevel(s: AgentScope, level: AgentLevel | null) {
-    setGrants((g) => withGrant(g, s, level))
-  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -334,79 +333,7 @@ function AgentEditor({ agent, onCancel, onSaved }: EditorProps) {
         </div>
       </fieldset>
 
-      <fieldset className="agent-access">
-        <legend>{t('agents.access')}</legend>
-        <p className="muted">{t('agents.accessHelp')}</p>
-        <ul className="agent-grants">
-          {grants.length === 0 && <li className="muted">{t('agents.noAccess')}</li>}
-          {grants.map((g) => (
-            <li key={scopeKey(g)} className="agent-grant">
-              <span className="agent-grant-icon">
-                <ScopeIcon scope={g} />
-              </span>
-              <span className="agent-grant-name">{label(g)}</span>
-              <select
-                value={g.level}
-                aria-label={t('agents.levelFor', { scope: label(g) })}
-                onChange={(e) => setLevel(g, e.target.value as AgentLevel)}
-              >
-                {AGENT_LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {t(`agents.level.${level}`)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="icon-button danger"
-                aria-label={t('agents.removeScope', { scope: label(g) })}
-                title={t('agents.removeScope', { scope: label(g) })}
-                onClick={() => setLevel(g, null)}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <select
-          className="agent-add-scope"
-          value=""
-          aria-label={t('agents.addScope')}
-          onChange={(e) => {
-            const s = parseScopeKey(e.target.value)
-            if (s) setLevel(s, 'read')
-          }}
-        >
-          <option value="">{t('agents.addScope')}</option>
-          {option({ scope: 'all' }, t('agents.scope.all'))}
-          {option({ scope: 'inbox' }, t('agents.scope.inbox'))}
-          {looseProjects.length > 0 && (
-            <optgroup label={t('move.projects')}>
-              {looseProjects.map((p) =>
-                option({ scope: 'project', id: p.id }, p.title || t('project.untitled')),
-              )}
-            </optgroup>
-          )}
-          {areas.map((a) => (
-            <optgroup key={a.id} label={a.title || t('area.untitled')}>
-              {option({ scope: 'area', id: a.id }, a.title || t('area.untitled'))}
-              {views
-                .projectsOf(ws.projects, a.id)
-                .map((p) =>
-                  option({ scope: 'project', id: p.id }, `  ${p.title || t('project.untitled')}`),
-                )}
-            </optgroup>
-          ))}
-        </select>
-        <dl className="agent-levels muted">
-          {AGENT_LEVELS.map((level) => (
-            <div key={level}>
-              <dt>{t(`agents.level.${level}`)}</dt>
-              <dd>{t(`agents.levelHelp.${level}`)}</dd>
-            </div>
-          ))}
-        </dl>
-      </fieldset>
+      <GrantPicker grants={grants} onChange={setGrants} />
 
       {error && <p className="error">{error}</p>}
       <div className="row agent-editor-foot">
@@ -418,5 +345,106 @@ function AgentEditor({ agent, onCancel, onSaved }: EditorProps) {
         </button>
       </div>
     </form>
+  )
+}
+
+/** What an agent may reach and at which level; also on the consent screen of a connection. */
+export function GrantPicker({
+  grants,
+  onChange,
+}: {
+  grants: AgentGrant[]
+  onChange: (grants: AgentGrant[]) => void
+}) {
+  const t = useT()
+  const ws = useWorkspace()
+  const label = useScopeLabel()
+  const taken = new Set(grants.map(scopeKey))
+  const areas = views.openAreas(ws.areas)
+  const looseProjects = views.projectsOf(ws.projects, null)
+  const option = (s: AgentScope, text: string) => (
+    <option key={scopeKey(s)} value={scopeKey(s)} disabled={taken.has(scopeKey(s))}>
+      {text}
+    </option>
+  )
+
+  function setLevel(s: AgentScope, level: AgentLevel | null) {
+    onChange(withGrant(grants, s, level))
+  }
+
+  return (
+    <fieldset className="agent-access">
+      <legend>{t('agents.access')}</legend>
+      <p className="muted">{t('agents.accessHelp')}</p>
+      <ul className="agent-grants">
+        {grants.length === 0 && <li className="muted">{t('agents.noAccess')}</li>}
+        {grants.map((g) => (
+          <li key={scopeKey(g)} className="agent-grant">
+            <span className="agent-grant-icon">
+              <ScopeIcon scope={g} />
+            </span>
+            <span className="agent-grant-name">{label(g)}</span>
+            <select
+              value={g.level}
+              aria-label={t('agents.levelFor', { scope: label(g) })}
+              onChange={(e) => setLevel(g, e.target.value as AgentLevel)}
+            >
+              {AGENT_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {t(`agents.level.${level}`)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="icon-button danger"
+              aria-label={t('agents.removeScope', { scope: label(g) })}
+              title={t('agents.removeScope', { scope: label(g) })}
+              onClick={() => setLevel(g, null)}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <select
+        className="agent-add-scope"
+        value=""
+        aria-label={t('agents.addScope')}
+        onChange={(e) => {
+          const s = parseScopeKey(e.target.value)
+          if (s) setLevel(s, 'read')
+        }}
+      >
+        <option value="">{t('agents.addScope')}</option>
+        {option({ scope: 'all' }, t('agents.scope.all'))}
+        {option({ scope: 'inbox' }, t('agents.scope.inbox'))}
+        {looseProjects.length > 0 && (
+          <optgroup label={t('move.projects')}>
+            {looseProjects.map((p) =>
+              option({ scope: 'project', id: p.id }, p.title || t('project.untitled')),
+            )}
+          </optgroup>
+        )}
+        {areas.map((a) => (
+          <optgroup key={a.id} label={a.title || t('area.untitled')}>
+            {option({ scope: 'area', id: a.id }, a.title || t('area.untitled'))}
+            {views
+              .projectsOf(ws.projects, a.id)
+              .map((p) =>
+                option({ scope: 'project', id: p.id }, `  ${p.title || t('project.untitled')}`),
+              )}
+          </optgroup>
+        ))}
+      </select>
+      <dl className="agent-levels muted">
+        {AGENT_LEVELS.map((level) => (
+          <div key={level}>
+            <dt>{t(`agents.level.${level}`)}</dt>
+            <dd>{t(`agents.levelHelp.${level}`)}</dd>
+          </div>
+        ))}
+      </dl>
+    </fieldset>
   )
 }
