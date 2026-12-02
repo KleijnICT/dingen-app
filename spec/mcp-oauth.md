@@ -285,3 +285,47 @@ In memory, per client address unless said otherwise:
 | A wrong `Host` header steers the metadata                            | Everything comes from `DINGEN_PUBLIC_URL`.                                                                                                 |
 | Registration flood                                                   | Rate limit, at most 50 unused registrations, removal after a day.                                                                          |
 | An agent widens its own access                                       | The consent calls and agent management take a browser session only.                                                                       |
+
+## 8. Open question for Martien: sessions
+
+Not built; a proposal to decide on. It concerns the browser and app
+sessions (protocol.md §10, open points 2 and 3; RC.md 1.37, 2.10, 3.9,
+3.13 and 3.14), which OAuth now sits next to.
+
+**Today.** A session lives 30 days from signing in, whatever you do: an app
+used every day asks for the password (and the second step) once a month.
+`lastSeenAt` is kept but not shown. There is no list of sessions and no way
+to end the others; only a reset link and blocking an account end them all.
+An OAuth connection, in contrast, lives as long as it is used (90 days
+unused) and is listed and ended in Settings → Agents.
+
+**Proposal.**
+
+1. **A session lives 30 days from its last use, not from signing in.** The
+   server moves `expiresAt` to 30 days ahead at most once a day, when the
+   session is used, and sends the cookie again with the new expiry; the
+   Android and Linux apps already read `Set-Cookie`. No absolute maximum:
+   a reset link, blocking and (2) end a session when that is needed. This
+   is the same rule as OAuth (lives while used) with the shorter window that
+   fits a full-access session. Small: one change in `resolveSession` and the
+   middleware, a test, protocol.md §10. Best before 1.0, because it changes
+   what every client sees.
+2. **"Signed in on" in Settings → Account**: the sessions of the account,
+   each with a name (from the `User-Agent` at signing in, for example
+   "Firefox on Linux", or a name a native app sends), when it signed in and
+   when it was last used, this device marked; per session **Sign out**, and
+   **Sign out everywhere else**. API: `GET /api/auth/sessions`,
+   `DELETE /api/auth/sessions/:id`, `POST /api/auth/sessions/others` (session
+   only). One migration (a `name` column). Medium: about a day with the web
+   app; the native apps follow. Could also come after 1.0, since it only
+   adds.
+3. **Fit with OAuth.** Apps that sign in with OAuth stay under Agents (they
+   have grants; a session has everything), and the device list says so in
+   one line with a link. A reset link ("someone may have my password") also
+   ends the connections made by signing in, since they were allowed from a
+   session; agent tokens (`dgn_`) stay, as today. Changing the password
+   offers "Sign out everywhere else" (RC.md 2.10).
+
+**Questions.** (a) Sessions 30 days from last use, as in 1? Or 90 days, as
+OAuth? (b) The device list before 1.0, or after? (c) Should a reset link
+also end OAuth connections, as in 3?
