@@ -35,6 +35,18 @@
     code at most 6 minutes.
     The limits themselves did not change. Nothing of this is ever stored in
     the database. `spec/protocol.md` §10.2 and §10.3 and `spec/api.md` say so.
+- MCP: the server speaks protocol 2026-07-28 as well, the revision without
+  the `initialize` handshake, next to the versions it spoke before
+  (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07). This is the
+  move from `@modelcontextprotocol/sdk` 1.x and `@hono/mcp` to
+  `@modelcontextprotocol/server` 2.x. Both `/mcp` and the stdio command
+  (`dingen-mcp`) serve both eras. `/mcp` stays stateless and takes only
+  agent tokens; GET and DELETE on it answer 405, as there are no sessions.
+  The tools and their parameters did not change; `tools/list` now describes
+  their input in JSON Schema 2020-12 instead of draft-07.
+- MCP: a request in a version the server does not speak still gets 400 and
+  one line in the log, now with the 2026-07-28 error "Unsupported protocol
+  version: <version>" when the client sent its version in the request.
 
 ## 1.0.0-beta.5
 

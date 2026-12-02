@@ -133,7 +133,18 @@ describe('errors', () => {
           'mcp-protocol-version': '2099-01-01',
           'user-agent': 'voorbeeld-client/1.2.3',
         },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+        // A client of a newer revision than the server knows, with the per-request envelope of 2026-07-28.
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/list',
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2099-01-01',
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
       })
       expect(res.status).toBe(400)
       const body = (await res.json()) as { jsonrpc: string; error: { message: string } }
@@ -142,8 +153,7 @@ describe('errors', () => {
       expect(error).not.toHaveBeenCalled()
       expect(warn).toHaveBeenCalledTimes(1)
       const [line] = warn.mock.calls[0] as [unknown]
-      expect(line).toMatch(/^400 POST \/mcp: Bad Request: Unsupported protocol version/)
-      expect(line).toContain('2025-11-25')
+      expect(line).toMatch(/^400 POST \/mcp: Unsupported protocol version: 2099-01-01/)
       expect(line).toMatch(
         / \[mcp-protocol-version="2099-01-01" user-agent="voorbeeld-client\/1\.2\.3"\]$/,
       )
@@ -167,7 +177,9 @@ describe('errors', () => {
     })
 
   /** The JSON-RPC message of an answer, whether it came as JSON or as an event stream. */
-  async function rpc(res: Response): Promise<{ result?: Record<string, unknown>; error?: unknown }> {
+  async function rpc(
+    res: Response,
+  ): Promise<{ result?: Record<string, unknown>; error?: unknown }> {
     const text = await res.text()
     const data = text
       .split('\n')
