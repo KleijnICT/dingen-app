@@ -5,6 +5,7 @@ import Database from 'better-sqlite3'
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import * as schema from './schema.js'
+import { withStatementCache } from './statements.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 /** De map met SQL-migraties en `meta/_journal.json`. */
@@ -35,7 +36,8 @@ export function openDatabase(
   const sqlite = new Database(filePath)
   sqlite.pragma('journal_mode = WAL')
   sqlite.pragma('foreign_keys = ON')
-  const db = drizzle(sqlite, { schema })
+  // Reused statements: see statements.ts (better-sqlite3 13 frees them late).
+  const db = drizzle(withStatementCache(sqlite), { schema })
   try {
     migrate(db, { migrationsFolder: options.migrationsFolder ?? migrationsFolder })
   } catch (err) {
