@@ -1,22 +1,36 @@
 import type { Change, Member, SpaceCursor } from '@dingen/core'
 import { type ActivityFilter, createMcpServer, DingenClient, type SyncTransport } from '@dingen/mcp'
-import { StreamableHTTPTransport } from '@hono/mcp'
+import { createMcpHandler } from '@modelcontextprotocol/server'
 import { Hono } from 'hono'
 import type { ActivityKind, ActivityService } from '../activity/service.js'
 import type { Access } from '../agents/access.js'
 import type { AgentService } from '../agents/service.js'
 import { accessOf } from '../auth/middleware.js'
 import type { AppEnv } from '../env.js'
+import { logRefusal } from '../refusal.js'
 import type { SyncService } from '../sync.js'
 
 /**
  * MCP over Streamable HTTP, in the server itself: Claude Code connects to
  * /mcp with an agent token and gets the same tools as `dingen-mcp` over stdio.
- * Stateless: every request gets a fresh replica from the sync service, with
- * only what the agent can read; its writes are checked against its grants.
+ * Stateless: every request gets a fresh MCP server and a fresh replica from
+ * the sync service, with only what the agent can read; its writes are checked
+ * against its grants.
+ *
+ * The handler serves both eras of the protocol: 2026-07-28 (no handshake,
+ * every request says its version) and the versions before it (2025-11-25
+ * down to 2024-10-07, which open with `initialize`). There are no sessions,
+ * so GET and DELETE get 405.
  */
 export function mcpRoutes(timezone: string, activity: ActivityService, version: string) {
   const app = new Hono<AppEnv>()
+
+  // One handler for the server; who asks comes along with each request.
+  const handler = createMcpHandler((ctx) => {
+    const client = ctx.authInfo?.extra?.[CLIENT]
+    if (!(client instanceof DingenClient)) throw new Error('MCP request without a client')
+    return createMcpServer(client, { version })
+  })
 
   app.all('/', async (c) => {
     // Only tokens, never the session cookie: a web page must not be able to drive the MCP.
@@ -25,15 +39,21 @@ export function mcpRoutes(timezone: string, activity: ActivityService, version: 
     }
     const transport = new ServiceTransport(c.get('sync'), c.get('agents'), accessOf(c), activity)
     const client = new DingenClient(transport, { today: () => todayIn(timezone), timezone })
-    const server = createMcpServer(client, { version })
-    const http = new StreamableHTTPTransport()
-    await server.connect(http)
-    const res = await http.handleRequest(c)
-    return res ?? c.body(null, 204)
+    // The handler does not look at the token itself: the middleware before this route did.
+    const res = await handler.fetch(c.req.raw, {
+      authInfo: { token: '', clientId: accessOf(c).actor, scopes: [], extra: { [CLIENT]: client } },
+    })
+    // A refusal (an unsupported protocol version, a wrong Accept or Content-Type) is one
+    // line in the log. Not the 405 for GET: clients of the older versions try that every time.
+    if (res.status >= 400 && res.status !== 405) await logRefusal(c, res)
+    return res
   })
 
   return app
 }
+
+/** Where the request's client travels in the handler's auth info. */
+const CLIENT = 'dingenClient'
 
 class ServiceTransport implements SyncTransport {
   constructor(

@@ -20,10 +20,11 @@
   },
   "dependencies": {
     "@dingen/core": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^26.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"

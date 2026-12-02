@@ -47,7 +47,7 @@ import {
   views,
   type When,
 } from '@dingen/core'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { registerActivityTool } from './activity-tool.js'
 import type { DingenClient } from './client.js'
@@ -181,7 +181,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Overview of the structure',
       description:
         'Areas, projects (with headings and review frequency), tags and the number of tasks per list. Call this first in a session; use the ids it returns.',
-      inputSchema: {},
+      inputSchema: z.object({}),
     },
     () =>
       run(async (ws) => ({
@@ -223,7 +223,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'List tasks',
       description:
         "Open tasks of a list (inbox, today, upcoming, anytime, someday, logbook), a project, an area, a tag or an assignee. Combine filters to narrow down, e.g. list 'today' with assigned_to 'me'.",
-      inputSchema: {
+      inputSchema: z.object({
         list: ListName.optional(),
         project: Ref.optional(),
         area: Ref.optional(),
@@ -233,7 +233,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
           'Only tasks estimated at most this many minutes; tasks without a duration drop out',
         ),
         includeCompleted: z.boolean().default(false),
-      },
+      }),
     },
     (input) =>
       run(async (ws) => {
@@ -276,7 +276,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Get a task',
       description: 'Everything about one task: notes, checklist, repeat rule, dates.',
-      inputSchema: { id: z.string() },
+      inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) => run((ws) => taskDetail(ws, findTask(ws, id))),
   )
@@ -286,7 +286,10 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Search',
       description: 'Finds open tasks and projects whose title or notes contain the text.',
-      inputSchema: { query: z.string().min(1), includeCompleted: z.boolean().default(false) },
+      inputSchema: z.object({
+        query: z.string().min(1),
+        includeCompleted: z.boolean().default(false),
+      }),
     },
     ({ query, includeCompleted }) =>
       run((ws) => {
@@ -312,7 +315,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Create a task',
       description:
         'Creates a task. Without a project or area it lands in the Inbox, which is where capture belongs; it stays there (and with a date also shows on that date) until it has a project or area. Tags must exist unless createTags is true. With a date, `daypart` evening plans it for that evening; `duration` is the estimate in minutes.',
-      inputSchema: {
+      inputSchema: z.object({
         title: z.string().min(1),
         notes: z.string().default(''),
         when: WhenInput.optional(),
@@ -330,7 +333,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         time: TimeInput.nullable().optional(),
         reminder: ReminderInput.nullable().optional(),
         assignee: AssigneeInput.optional(),
-      },
+      }),
     },
     (input) =>
       run(async (ws) => {
@@ -392,7 +395,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Update a task',
       description:
         'Changes fields of a task. Omitted fields stay as they are. `project`, `area` or `heading` move the task; `tags` replaces all tags; `checklist` replaces the checklist; `repeat: null` stops repeating; `assignee` assigns it (null unassigns); `daypart` and `duration` null clear them.',
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string(),
         title: z.string().min(1).optional(),
         notes: z.string().optional(),
@@ -411,7 +414,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         time: TimeInput.nullable().optional(),
         reminder: ReminderInput.nullable().optional(),
         assignee: AssigneeInput.optional(),
-      },
+      }),
     },
     (input) =>
       run(async (ws) => {
@@ -464,7 +467,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Complete a task',
       description: 'Marks a task as done. A repeating task gets its next occurrence.',
-      inputSchema: { id: z.string() },
+      inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) =>
       run((ws) => {
@@ -480,7 +483,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Reopen a task',
       description: 'Puts a completed or canceled task back among the open ones.',
-      inputSchema: { id: z.string() },
+      inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) =>
       run((ws) => {
@@ -496,7 +499,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Cancel a task',
       description: 'Closes a task without doing it; it goes to the Logbook as canceled.',
-      inputSchema: { id: z.string() },
+      inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) =>
       run((ws) => {
@@ -519,7 +522,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Delete a task',
       description: 'Deletes a task. For a repeating task this skips the occurrence.',
-      inputSchema: { id: z.string() },
+      inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) =>
       run((ws) => {
@@ -535,7 +538,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Convert a task to a project',
       description:
         "Turns a task that turned out to be bigger into a project: same title, notes, tags, plan date (the Inbox becomes Anytime) and deadline, in the task's area (or the area of its project). Each checklist item becomes a task in the project, ticked items completed. The task itself is deleted. Needs edit where the task is and the right to create a project in that area. Returns the new project; consider phrasing its title as the desired outcome.",
-      inputSchema: { id: z.string() },
+      inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) =>
       run((ws) => {
@@ -549,7 +552,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Create a project',
       description: 'Creates a project, optionally in an area and with a plan date or deadline.',
-      inputSchema: {
+      inputSchema: z.object({
         title: z.string().min(1),
         notes: z.string().default(''),
         area: Ref.optional(),
@@ -560,7 +563,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         tags: z.array(Ref).default([]),
         createTags: z.boolean().default(false),
         headings: z.array(z.string()).default([]),
-      },
+      }),
     },
     (input) =>
       run((ws) => {
@@ -593,7 +596,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Update a project',
       description:
         'Changes title, notes, area, plan date, deadline, tags or review frequency of a project. Every project has a review frequency (default: every week); see review_queue.',
-      inputSchema: {
+      inputSchema: z.object({
         id: z.string(),
         title: z.string().min(1).optional(),
         notes: z.string().optional(),
@@ -603,7 +606,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
         tags: z.array(Ref).optional(),
         createTags: z.boolean().default(false),
         reviewEvery: ReviewEveryInput.optional(),
-      },
+      }),
     },
     (input) =>
       run((ws) => {
@@ -635,7 +638,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Complete or reopen a project',
       description:
         'Marks a project as done (its open tasks disappear from the lists), or reopens it.',
-      inputSchema: { id: z.string(), reopen: z.boolean().default(false) },
+      inputSchema: z.object({ id: z.string(), reopen: z.boolean().default(false) }),
     },
     ({ id, reopen }) =>
       run((ws) => {
@@ -655,7 +658,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Delete a project',
       description:
         'Deletes a project together with its headings and all its tasks, like deleting it in the app. Needs Manage on that project (or on its area, or on Everything); with less it refuses. Only when the user asked for it; to finish a project use complete_project.',
-      inputSchema: { id: Ref },
+      inputSchema: z.object({ id: Ref }),
     },
     ({ id }) =>
       run(async (ws) => {
@@ -676,12 +679,12 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Create an area',
       description:
         'Creates an area of responsibility, optionally with an icon, a colour and a review frequency (default: every week).',
-      inputSchema: {
+      inputSchema: z.object({
         title: z.string().min(1),
         icon: z.enum(AREA_ICONS).optional(),
         color: z.enum(AREA_COLORS).optional(),
         reviewEvery: ReviewEveryInput.optional(),
-      },
+      }),
     },
     ({ title, icon, color, reviewEvery }) =>
       run((ws) => {
@@ -704,13 +707,13 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Update an area',
       description:
         'Changes title, icon, colour or review frequency of an area. Every area has a review frequency (default: every week); see review_queue.',
-      inputSchema: {
+      inputSchema: z.object({
         id: Ref,
         title: z.string().min(1).optional(),
         icon: z.enum(AREA_ICONS).nullable().optional(),
         color: z.enum(AREA_COLORS).nullable().optional(),
         reviewEvery: ReviewEveryInput.optional(),
-      },
+      }),
     },
     (input) =>
       run((ws) => {
@@ -731,7 +734,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Delete an area',
       description:
         'Deletes an area with everything in it: its projects (with their headings and tasks) and its loose tasks, like deleting it in the app. Needs Manage on that area (or on Everything); with less it refuses. Only when the user asked for it.',
-      inputSchema: { id: Ref },
+      inputSchema: z.object({ id: Ref }),
     },
     ({ id }) =>
       run(async (ws) => {
@@ -747,7 +750,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     {
       title: 'Create a heading',
       description: 'Adds a heading at the end of a project.',
-      inputSchema: { project: Ref, title: z.string().min(1) },
+      inputSchema: z.object({ project: Ref, title: z.string().min(1) }),
     },
     (input) =>
       run((ws) => {
@@ -769,7 +772,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       title: 'Create a tag',
       description:
         'Creates a tag, optionally under a parent tag. Only when the user asked for a new tag.',
-      inputSchema: { title: z.string().min(1), parent: Ref.optional() },
+      inputSchema: z.object({ title: z.string().min(1), parent: Ref.optional() }),
     },
     (input) =>
       run((ws) => {
