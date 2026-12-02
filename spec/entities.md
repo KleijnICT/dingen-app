@@ -449,6 +449,33 @@ reopened (§10).
 selected tasks at once follows §9.3: one after another, in the order of the
 list.
 
+**A soft sound when something is checked off.** A client plays one short,
+soft sound when the user completes a task or a project in that client: with
+the checkbox in any list, in the task's panel or page, from a menu, or with a
+keyboard shortcut. The rules, the same in every client:
+
+- It plays at the moment of the action, together with the visual change. A
+  selection completed in one go plays it once, not once per task.
+- It does not play when a task or project is reopened, canceled or deleted,
+  when a checklist item is ticked, or for a change that arrives by sync or
+  was made by an agent or through the API: only the user's own completing,
+  on this device.
+- The sound is the file `assets/sounds/complete.wav` of the Dingen
+  repository (mono, 44.1 kHz, 16 bit, 0.9 s, peak -12 dBFS; made by
+  `scripts/sounds/make.mjs`, see `assets/sounds/README.md`). Every client
+  ships that file, converted to another container where the platform needs
+  it, and plays it as it is: no extra gain, no change of pitch.
+- A setting "Sound when you check something off" switches it on or off, with
+  a button next to it that plays the sound once whatever the setting says.
+  The setting is **on** by default and is kept per device: it is not synced
+  and is no part of the account.
+- The sound is a small effect, not media. A client follows the device: silent
+  when the device is in silent or do-not-disturb mode or its notification or
+  system sounds are muted. It never takes the audio focus and never pauses,
+  stops or lowers other audio: music keeps playing at its own level.
+- Sound that cannot be played (no output, blocked by the system) is skipped
+  silently; completing never waits for it or fails because of it.
+
 **Counts in the sidebar.** Next to the name of a list the sidebar (or menu,
 or drawer) shows a count, hidden when it is zero:
 

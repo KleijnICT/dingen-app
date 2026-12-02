@@ -2448,8 +2448,18 @@ button.review-mark {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A setting with a switch, a line of help and a button: one under the other. */
+.reminder-settings {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.reminder-settings > span {
+  font-weight: var(--weight-medium);
+}
 .reminder-settings .reminder-switch {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: var(--space-2);
 }

@@ -432,6 +432,10 @@ export const en = {
   'reminder.settings.test': 'Send a test notification',
   'reminder.settings.testTitle': 'Dingen',
   'reminder.settings.testBody': 'Reminders work on this device.',
+  'sound.settings.title': 'Sound',
+  'sound.settings.device': 'Sound when you check something off',
+  'sound.settings.help': 'A soft tone when you complete a task or a project. For this device only.',
+  'sound.settings.test': 'Hear it',
   // --- uitnodigingen ---
   'auth.error.invite_required':
     'This server is invite-only. Ask its administrator for an invitation link.',

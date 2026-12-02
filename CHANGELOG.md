@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A soft sound when you check something off: one gentle strike of a small
+  singing bowl when you complete a task or a project in the web app. Not
+  when you reopen, cancel or delete, not for checklist items and not for
+  changes that come in from another device or an agent. Settings > General
+  has "Sound when you check something off", with a button to hear it; it is
+  on by default and kept per device. The sound is made by a script in this
+  repository (`scripts/sounds/make.mjs`), not taken from anywhere; it is
+  part of the app, so it works offline and nothing is fetched from outside.
+  `spec/entities.md` §11 has the rules for the other apps, which follow.
+- Settings > General: the Reminders setting stood in one cramped row, with
+  its switch, its explanation and its button squeezed next to each other.
+  They now stand one under the other, like the new sound setting.
 - The limits of signing in, two-step codes and "Forgot password?" now forget
   what they remember by themselves, as the limit of invitation requests
   already did. Before, a client address, an email address or an account
