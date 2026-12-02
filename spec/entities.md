@@ -460,6 +460,8 @@ keyboard shortcut. The rules, the same in every client:
   when a checklist item is ticked, or for a change that arrives by sync or
   was made by an agent or through the API: only the user's own completing,
   on this device.
+- It does not play when a task is completed from a reminder notification
+  (an action button in the notification, outside the app's window).
 - The sound is the file `assets/sounds/complete.wav` of the Dingen
   repository (mono, 44.1 kHz, 16 bit, 0.9 s, peak -12 dBFS; made by
   `scripts/sounds/make.mjs`, see `assets/sounds/README.md`). Every client

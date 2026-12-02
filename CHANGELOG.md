@@ -2,11 +2,23 @@
 
 ## Unreleased
 
+- The version rules are checked by CI: a bugfix release may not change
+  `spec/` (except commits marked `Spec-Correction:`) and its changelog has
+  only `### Fixed`; a new minor starts at `.0` and raises the conformance
+  set; `spec/conformance/manifest.json` names its `featureSet`, which must
+  match the version. See "What CI checks" in `CONTRIBUTING.md`.
+- Image tags: only a final release becomes `:latest` (and `X.Y`). `:rc` is
+  the newest release candidate or final release, whichever came last.
+  Production is rolled out for a candidate only while the repository
+  variable `PROD_FOLLOWS_RC` is `true`.
 - The version rules from 1.0.0 on are written down: `<major>.<minor>` is the
   feature set and is the same for the server and every app, the last number
   counts bugfix releases per product, and a bugfix release holds fixes only.
   See "Versioning" in `CONTRIBUTING.md`; `ROADMAP.md` and `spec/README.md`
-  point to it.
+  point to it. The shared Rust core `dingen-core` follows the same feature
+  set, with tags `core-v<major>.<minor>.<bugfix>`.
+- `spec/entities.md` §11: the sound when you check something off does not
+  play when a task is completed from a reminder notification.
 - `RC.md` lists what is still to be checked by hand, what is known to be
   wrong and which documentation is out of date before 1.0.0-rc.1.
 - A soft sound when you check something off: one gentle strike of a small
