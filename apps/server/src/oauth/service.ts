@@ -3,7 +3,7 @@ import { type AgentGrant, ulid } from '@dingen/core'
 import { and, eq, isNull, lt } from 'drizzle-orm'
 import { type AgentService, sha256 } from '../agents/service.js'
 import type { Db } from '../db.js'
-import { agents, oauthClients, oauthTokens } from '../schema.js'
+import { agents, oauthClients, oauthTokens, users } from '../schema.js'
 import { type ClientDocument, type FetchDocument, isDocumentClientId } from './document.js'
 
 /**
@@ -458,10 +458,12 @@ export class OAuthService {
   }
 
   private liveAgent(agentId: string) {
+    // A blocked account gets no tokens and its tokens resolve to nobody.
     return this.db
       .select({ id: agents.id, userId: agents.userId })
       .from(agents)
-      .where(and(eq(agents.id, agentId), isNull(agents.revokedAt)))
+      .innerJoin(users, eq(users.id, agents.userId))
+      .where(and(eq(agents.id, agentId), isNull(agents.revokedAt), isNull(users.blockedAt)))
       .get()
   }
 

@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp, oauthIssuer } from './app.js'
 import { openDatabase } from './db.js'
 import { isDocumentClientId, isPublicAddress } from './oauth/document.js'
 import { matchesRedirect, s256 } from './oauth/service.js'
+import { users } from './schema.js'
 
 const ISSUER = 'https://dingen.test'
 const CLAUDE_CODE = 'https://claude.ai/oauth/claude-code-client-metadata'
@@ -233,6 +235,22 @@ describe('the whole flow', () => {
     const del = await app.request(`/api/agents/${agentId}`, { method: 'DELETE', headers: { cookie } })
     expect(del.status).toBe(200)
     expect((await listTools(access)).status).toBe(401)
+  })
+
+  it('a blocked account gets no tokens, and gets them again once unblocked', async () => {
+    const { access, refresh, clientId } = await connect()
+    const block = (at: string | null) =>
+      database.db.update(users).set({ blockedAt: at }).where(eq(users.email, 'eigenaar@test.nl')).run()
+    block(new Date().toISOString())
+    try {
+      expect((await listTools(access)).status).toBe(401)
+      const refused = await token({ grant_type: 'refresh_token', refresh_token: refresh, client_id: clientId })
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toEqual({ error: 'invalid_grant' })
+    } finally {
+      block(null)
+    }
+    expect((await listTools(access)).status).toBe(200)
   })
 
   it('a connection has no token to renew in Settings', async () => {
