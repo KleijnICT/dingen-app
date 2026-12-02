@@ -302,6 +302,45 @@ rollout in between gives the same image. Without step 2, a rollout between
 step 3 and step 5 fails (the tag does not exist yet; the running container
 stays).
 
+### Connecting claude.ai, on production after rc.1
+
+Decided: the real test with claude.ai is done on production once rc.1 runs
+there, not on dev (dev is tailnet-only). `DINGEN_PUBLIC_URL` is already
+`https://doe.dingen.app` in the prod compose file; OAuth is on with it.
+
+1. **Before.** `curl -s https://doe.dingen.app/.well-known/oauth-authorization-server`
+   answers JSON with `"issuer":"https://doe.dingen.app"`. A 404 means OAuth is
+   off: check that Portainer does not override `DINGEN_PUBLIC_URL` (the
+   `docker inspect` line in the infra docs). `curl -si -X POST https://doe.dingen.app/mcp`
+   answers 401 with a `www-authenticate` header that names
+   `resource_metadata`.
+2. **Add the connector.** In claude.ai: Settings → Connectors → "Add custom
+   connector", name `Dingen`, address `https://doe.dingen.app/mcp`; leave
+   the advanced fields (client ID, secret) empty. Click Connect.
+3. **What you should see.** The browser opens doe.dingen.app and asks you to
+   sign in (with the second step if you have it). Then "Connect an app" with
+   "An app at claude.ai wants to work in your lists" (not "on this
+   computer"), and Access at Everything, Edit. Allow: the browser goes back
+   to claude.ai and the connector shows as connected.
+4. **Use it.** In a chat with the connector on, ask what is in the Inbox,
+   then have Claude add a task "Test van Claude". It appears in Dingen;
+   the Logbook shows it added by the agent `claude.ai`. Settings → Agents
+   lists `claude.ai` with "connected by signing in" and a recent "last used".
+5. **Narrow it.** In Settings → Agents, edit `claude.ai` to one project at
+   Read. Without signing in again, Claude sees only that project and a
+   change is refused with a clear message.
+6. **Disconnect.** Settings → Agents → ⋯ → Disconnect. Claude's next call
+   fails and claude.ai asks to connect again. Remove the connector in
+   claude.ai (Settings → Connectors) and delete the test task.
+
+**When something goes wrong, report:** the step number; what the screen
+showed (a screenshot; the address bar, but without the `code=` value); the
+time, so the log lines can be found; and the log of those minutes:
+`docker logs dingen-prod --since 30m 2>&1 | grep -iE "oauth|mcp|refus"`.
+Never paste a token or code (anything starting with `dga_`, `dgr_` or
+`dgc_`). If claude.ai says it cannot connect without ever opening a Dingen
+page, the metadata of step 1 is not reachable from outside.
+
 ### Further candidates (rc.2, …)
 
 Nothing to do: the variable stays `true`, each candidate moves `rc` and is
