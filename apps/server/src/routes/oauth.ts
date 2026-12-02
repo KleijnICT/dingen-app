@@ -8,7 +8,7 @@ import { clientKey } from './auth.js'
 import { AgentBody, unknownGrant } from './agents.js'
 
 /**
- * OAuth for the MCP server (spec/mcp-oauth-draft.md): the metadata, the
+ * OAuth for the MCP server (spec/mcp-oauth.md): the metadata, the
  * authorization, token, registration and revocation endpoints, and the two
  * API calls of the consent screen. All of it answers 404 on the Home
  * Assistant ingress listener, where every request is the owner.

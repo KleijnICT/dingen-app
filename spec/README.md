@@ -8,6 +8,7 @@ TypeScript code. Written for native clients in other languages.
 | [protocol.md](protocol.md)            | The sync protocol (version 4): signing in, push, pull, snapshot, and the algorithm a client follows.                      |
 | [entities.md](entities.md)            | Every entity type and field, with defaults and rules.                                                                     |
 | [api.md](api.md)                      | The REST endpoints besides sync: calendars, account and settings, agents and activity, administration, export and import. |
+| [mcp-oauth.md](mcp-oauth.md)          | Connecting an app to the MCP server by signing in (OAuth 2.1).                                                            |
 | [conformance/](conformance/README.md) | The test set: operations with their input and expected output, as JSON. A client must pass it.                            |
 
 ## Rules for a client

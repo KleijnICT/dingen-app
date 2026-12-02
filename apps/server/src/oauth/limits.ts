@@ -42,7 +42,7 @@ export class WindowLimit {
   }
 }
 
-/** The OAuth limits (spec/mcp-oauth-draft.md §2.8). */
+/** The OAuth limits (spec/mcp-oauth.md §2.8). */
 export function oauthLimits(now?: () => number) {
   return {
     register: new WindowLimit(10, 60 * 60 * 1000, now),

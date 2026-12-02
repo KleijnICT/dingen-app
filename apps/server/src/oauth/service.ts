@@ -7,7 +7,7 @@ import { agents, oauthClients, oauthTokens } from '../schema.js'
 import { type ClientDocument, type FetchDocument, isDocumentClientId } from './document.js'
 
 /**
- * OAuth 2.1 for the MCP server (spec/mcp-oauth-draft.md). Dingen is its own
+ * OAuth 2.1 for the MCP server (spec/mcp-oauth.md). Dingen is its own
  * authorization server; a connection is an agent with the grants the user
  * chose on the consent screen. Only hashes of codes and tokens are stored.
  */
