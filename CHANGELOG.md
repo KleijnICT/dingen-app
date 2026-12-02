@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The version rules are checked by CI: a bugfix release may not change
+  `spec/` (except commits marked `Spec-Correction:`) and its changelog has
+  only `### Fixed`; a new minor starts at `.0` and raises the conformance
+  set; `spec/conformance/manifest.json` names its `featureSet`, which must
+  match the version. See "What CI checks" in `CONTRIBUTING.md`.
+- Image tags: only a final release becomes `:latest` (and `X.Y`); a release
+  candidate becomes `:rc`. Production is no longer rolled out for a
+  pre-release.
 - The version rules from 1.0.0 on are written down: `<major>.<minor>` is the
   feature set and is the same for the server and every app, the last number
   counts bugfix releases per product, and a bugfix release holds fixes only.

@@ -1,5 +1,6 @@
 {
   "version": 5,
+  "featureSet": "1.0",
   "syncProtocol": 4,
   "suites": [
     {
