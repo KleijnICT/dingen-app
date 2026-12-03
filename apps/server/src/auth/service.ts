@@ -278,7 +278,7 @@ export class AuthService {
     userId: string,
     newPassword: string,
     currentPassword: string | undefined,
-    options: { signOutOthers?: boolean; keepSession?: string } = {},
+    options: { signOutOthers?: boolean | undefined; keepSession?: string | undefined } = {},
   ): Promise<number> {
     const row = this.db.select().from(users).where(eq(users.id, userId)).get()
     if (!row) throw new AuthError('invalid_credentials')
