@@ -1688,6 +1688,21 @@ button.link.danger {
 .delete-question p {
   margin: var(--space-1) 0 var(--row-x);
 }
+.move-question-backdrop {
+  align-items: center;
+  padding: var(--space-5);
+}
+.move-question {
+  width: min(400px, 100%);
+  padding: var(--space-4);
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+}
+.move-question p {
+  margin: 0 0 var(--space-4);
+  overflow-wrap: anywhere;
+}
 .delete-question-buttons {
   display: flex;
   justify-content: flex-end;

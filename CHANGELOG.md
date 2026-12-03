@@ -6,6 +6,11 @@
   test databases of 1.0.0-beta.2 to beta.5 were added, each made by that
   release's own code, with a morning task, a calendar in an area and
   invitations besides the earlier data.
+- Dragging a task onto the group of another project or area (Today by
+  project, Anytime, Someday) asks "Move "…" to …?" first, with Move and
+  Cancel; Cancel leaves it where it was. Reordering within a group and
+  dropping on the sidebar move at once, as before. The rule and the words
+  are in `spec/entities.md` §11 for every client.
 - Changing your password offers "Also sign out on your other devices", on
   by default: every other session of the account ends (browsers and apps);
   this one stays signed in, and agents' tokens and Claude connections keep
