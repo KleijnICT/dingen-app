@@ -387,6 +387,11 @@ ended under Settings → Agents. Through Home Assistant ingress there is no
 session cookie, so `true` ends every session of the account. When the
 current password is wrong nothing changes.
 
+A server before 1.0.0-rc.1 ignores `signOutOthers` (unknown fields are
+dropped, not refused) and answers `{"ok": true}` without `signedOut`; a
+client may always send the field and treats a missing `signedOut` as "no
+other session was ended".
+
 **On the screen.** Every client that lets the user change the password
 shows the choice, **on** by default, with the same words:
 
