@@ -165,6 +165,11 @@ export const en = {
   'today.focus': 'Focus',
   'today.focus.hint': "Only today's tasks, full width (F; Esc to leave)",
   'confirm.cancel': 'Cancel',
+  'move.question': 'Move "{task}" to {target}?',
+  'move.questionMany': 'Move {n} tasks to {target}?',
+  'move.questionOut': 'Move "{task}" out of its project or area?',
+  'move.questionOutMany': 'Move {n} tasks out of their project or area?',
+  'move.confirm': 'Move',
 
   // Deadlines and repeating
   'deadline.label': 'Deadline',
