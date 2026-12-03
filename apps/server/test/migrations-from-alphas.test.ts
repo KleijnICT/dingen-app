@@ -25,7 +25,10 @@ import { SyncService } from '../src/sync.js'
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'alphas')
 const ALPHAS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `1.0.0-alpha.${n}`)
-const RELEASES = [...ALPHAS, '1.0.0-beta.1']
+const BETAS = [1, 2, 3, 4, 5].map((n) => `1.0.0-beta.${n}`)
+const RELEASES = [...ALPHAS, ...BETAS]
+/** Made with the larger seed (a morning task, a calendar in an area, invitations). */
+const MORE_DATA = new Set(BETAS.slice(1))
 /** Releases from before dayparts (plan 25): tasks had `evening` and `time`. */
 const BEFORE_DAYPARTS = new Set(RELEASES.slice(0, 5))
 /** Releases from before agents: an API token, and no actor on changes. */
@@ -59,7 +62,7 @@ function restoreFixture(version: string) {
 
 const parse = (rec: EntityRecord) => entitySchemas[rec.entityType].strict().parse(rec.data)
 
-describe('migrating the database of every alpha release', () => {
+describe('migrating the database of every earlier release', () => {
   it('has a fixture for every release', () => {
     const files = fs.readdirSync(FIXTURES).filter((f) => f.endsWith('.sql'))
     expect(files.map((f) => f.replace(/\.sql$/, '')).sort()).toEqual([...RELEASES].sort())
@@ -151,6 +154,7 @@ describe('migrating the database of every alpha release', () => {
             'Work',
             'errand',
             'phone',
+            ...(MORE_DATA.has(version) ? ['Morning run'] : []),
           ].sort(),
         )
         expect(mine.entities.map((e) => e.entityType)).not.toContain('review')
@@ -175,6 +179,22 @@ describe('migrating the database of every alpha release', () => {
           // A stored afternoon stays as it is: nothing is migrated, it reads as none.
           expect(painter.daypart).toBe('afternoon')
           expect(painter.duration).toBe(30)
+        }
+
+        if (MORE_DATA.has(version)) {
+          // A stored morning stays as it is, like the afternoon.
+          const run = parse(byTitle('Morning run')) as Task
+          expect(run.daypart).toBe('morning')
+          expect(run.when).toEqual({ kind: 'date', date: '2026-11-26' })
+          // The calendar keeps its area; the invitations their state.
+          const calendar = sqlite.prepare('select area_id as areaId from calendars').get() as {
+            areaId: string | null
+          }
+          expect(calendar.areaId).toBe(byTitle('Home').id)
+          const invitations = sqlite
+            .prepare('select revoked_at as revokedAt from invitations order by created_at')
+            .all() as { revokedAt: string | null }[]
+          expect(invitations.map((i) => i.revokedAt === null)).toEqual([true, false])
         }
 
         // Structure and references.

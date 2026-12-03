@@ -7,8 +7,8 @@
  *   npx tsx seed.ts <database file> <version>
  *
  * It has to work on every release from 1.0.0-alpha.1 on: features that a
- * release does not have yet (agents, dayparts, assignees, review frequency)
- * are detected and left out. Keep it that way when adding to it.
+ * release does not have yet (agents, dayparts, assignees, review frequency,
+ * a calendar's area, invitations) are detected and left out. Keep it that way when adding to it.
  */
 import * as core from '@dingen/core'
 import { createApp } from './src/app.js'
@@ -234,6 +234,18 @@ const someday = created(
   'task',
   factories.newTask({ title: 'Learn to sail', order: 'a8', when: { kind: 'someday' } }),
 )
+// A morning (dayparts from alpha.6 to beta.5; it reads as none since). Before dayparts a time.
+// Only in the fixtures made from beta.2 on.
+const morning = created(
+  'task',
+  factories.newTask({
+    title: 'Morning run',
+    order: 'b0',
+    areaId: home.id,
+    when: { kind: 'date', date: day(26) },
+  }),
+  { time: '07:00', daypart: 'morning' },
+)
 const finished = created(
   'project',
   factories.newProject({
@@ -263,6 +275,7 @@ const changes = [
   mistake,
   inbox,
   someday,
+  morning,
   finished,
 ].map((c) => c.change)
 // The step-by-step review, while it existed (gone in protocol 4).
@@ -299,12 +312,25 @@ const secondTask = created(
 )
 await push(second, [secondArea.change, secondTask.change])
 
-// A calendar subscription.
-await call('/api/calendars', {
+// A calendar subscription, in the area Home where calendars have an area (beta.2 on).
+const calendar = { name: 'Holidays', url: 'https://example.com/holidays.ics' }
+const withArea = await call('/api/calendars', {
   method: 'POST',
   auth: owner,
-  body: JSON.stringify({ name: 'Holidays', url: 'https://example.com/holidays.ics' }),
+  body: JSON.stringify({ ...calendar, areaId: home.id }),
 })
+if (!withArea.ok) {
+  await call('/api/calendars', { method: 'POST', auth: owner, body: JSON.stringify(calendar) })
+}
+
+// Invitations where they exist: one open, one withdrawn.
+const invite = () => call('/api/invitations', { method: 'POST', auth: owner })
+const open = await invite()
+if (open.ok) {
+  const withdrawn = await invite()
+  const { invitation } = (await withdrawn.json()) as { invitation: { id: string } }
+  await call(`/api/invitations/${invitation.id}`, { method: 'DELETE', auth: owner })
+}
 
 // No signing keys in a committed file: the server makes new ones when they are missing.
 database.sqlite.prepare("delete from meta where key like 'vapid_%'").run()

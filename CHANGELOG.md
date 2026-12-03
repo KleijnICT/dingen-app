@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The migration tests now hold a database of every release before 1.0:
+  test databases of 1.0.0-beta.2 to beta.5 were added, each made by that
+  release's own code, with a morning task, a calendar in an area and
+  invitations besides the earlier data.
 - Dragging a task onto the group of another project or area (Today by
   project, Anytime, Someday) asks "Move "…" to …?" first, with Move and
   Cancel; Cancel leaves it where it was. Reordering within a group and
