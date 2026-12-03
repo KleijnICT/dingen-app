@@ -1465,6 +1465,9 @@ facts. The open points of the sync protocol (protocol.md §12) also apply.
 3. **Calendar events in the server's time zone.** `from`, `to` and the days
    and clock times of events are in `DINGEN_TIMEZONE`, not the device's.
    There is no parameter for the device's zone.
+   This stays so in 1.0 (decided on 3 December 2026): a client shows the
+   days and clock times as the server gives them and does not convert them
+   to the device's zone. The README lists it under Known limitations.
 4. **Calendar feeds are cached in memory only.** After a server restart a
    feed that cannot be fetched is in `failed` and has no events until a
    fetch succeeds; clients keep their own copy to show offline.
