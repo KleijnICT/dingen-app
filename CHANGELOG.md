@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dragging a task onto the group of another project or area (Today by
+  project, Anytime, Someday) asks "Move "…" to …?" first, with Move and
+  Cancel; Cancel leaves it where it was. Reordering within a group and
+  dropping on the sidebar move at once, as before. The rule and the words
+  are in `spec/entities.md` §11 for every client.
 - `spec/entities.md` §12: capturing a task from outside the app's window
   (sharing to Dingen on Android, the drawer on Linux, the field in the
   Omarchy plugin) is an optional platform function. It makes one task in

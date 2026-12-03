@@ -69,6 +69,8 @@ describe('handleDragEnd with a selection', () => {
     today: '2026-11-20',
     tasks: [existing, ...areaRows],
     projects: [project],
+    projectById: new Map([[project.id, project]]),
+    areaById: new Map(),
     templateById: new Map(),
   } as never
 
@@ -87,8 +89,8 @@ describe('handleDragEnd with a selection', () => {
       },
       over: { id: overId, data: { current: over }, rect: { top: 50, height: 10 } },
     } as unknown as DragEndEvent
-    handleDragEnd(engine, ws, event)
-    return changes
+    const question = handleDragEnd(engine, ws, event)
+    return Object.assign(changes, { question })
   }
 
   const dragOf = (task: Task, selection?: Task[]): DragData => ({
@@ -150,10 +152,63 @@ describe('handleDragEnd with a selection', () => {
     } as const
     const over: DropData = { type: 'group', group: headingGroup, siblings: [] }
     const changes = drop(dragOf(t2, [t2, t3]), over, 'group')
+    // Another project: asked first, applied on Move.
+    expect(changes.size).toBe(0)
+    changes.question?.apply()
     expect(changes.get(t2.id)).toMatchObject({ projectId: project.id, headingId: 'h1' })
     expect(changes.get(t3.id)).toMatchObject({ projectId: project.id, headingId: 'h1' })
     const o2 = changes.get(t2.id)?.order as string
     const o3 = changes.get(t3.id)?.order as string
     expect(o2 < o3).toBe(true)
+  })
+
+  describe('a drop into the group of another project or area (D1)', () => {
+    const projectGroup = {
+      key: `project:${project.id}`,
+      target: { kind: 'project', projectId: project.id },
+    } as const
+
+    it('asks first, changes nothing, and moves on Move', () => {
+      const over: DropData = { type: 'group', group: projectGroup, siblings: [existing] }
+      const changes = drop(dragOf(t1), over, 'group')
+      expect(changes.size).toBe(0)
+      expect(changes.question?.tasks).toEqual([t1])
+      expect(changes.question?.target).toEqual({ kind: 'project', project })
+      changes.question?.apply()
+      expect(changes.get(t1.id)).toMatchObject({ projectId: project.id, areaId: null })
+    })
+
+    it('asks once for a selection, naming every task', () => {
+      const over: DropData = {
+        type: 'task',
+        task: existing,
+        group: projectGroup,
+        siblings: [existing],
+      }
+      const changes = drop(dragOf(t2, [t2, t4]), over, existing.id, true)
+      expect(changes.size).toBe(0)
+      expect(changes.question?.tasks).toEqual([t2, t4])
+    })
+
+    it('asks before taking a task out of its area', () => {
+      const none = { key: 'none', target: { kind: 'none' } } as const
+      const changes = drop(dragOf(t3), { type: 'group', group: none, siblings: [] }, 'group')
+      expect(changes.size).toBe(0)
+      expect(changes.question?.target).toBeNull()
+    })
+
+    it('only reorders within its own group, without asking', () => {
+      const over: DropData = { type: 'task', task: t4, group: areaGroup, siblings: areaRows }
+      const changes = drop(dragOf(t1), over, t4.id, true)
+      expect(changes.question).toBeNull()
+      expect(Object.keys(changes.get(t1.id) ?? {})).toEqual(['order'])
+    })
+
+    it('does not ask when the group is the same area, for the evening', () => {
+      const evening = { ...areaGroup, key: `evening:area:${area}`, daypart: 'evening' } as const
+      const changes = drop(dragOf(t1), { type: 'group', group: evening, siblings: [] }, 'group')
+      expect(changes.question).toBeNull()
+      expect(changes.get(t1.id)).toMatchObject({ daypart: 'evening' })
+    })
   })
 })
