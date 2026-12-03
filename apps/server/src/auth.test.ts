@@ -1,5 +1,5 @@
 import { newTask, ulid } from '@dingen/core'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { writeRegistration } from './admin/registration.js'
 import { createApp } from './app.js'
 import { openDatabase } from './db.js'
@@ -233,6 +233,21 @@ describe("Today's new tasks seen", () => {
 })
 
 describe('changing the password', () => {
+  // Its own server: the login lock of the tests above must not reach these accounts.
+  const own = openDatabase(':memory:')
+  afterAll(() => own.close())
+  const app = createApp({
+    db: own.db,
+    version: 'test',
+    sqliteVersion: own.sqliteVersion,
+    registrationOpen: true,
+  })
+  const database = own
+  const email = 'pw@example.com'
+  beforeAll(async () => {
+    const res = await app.request('/api/auth/register', json({ email, password: 'wachtwoord123' }))
+    expect(res.status).toBe(201)
+  })
   async function signIn(email: string, password: string) {
     const res = await app.request('/api/auth/login', json({ email, password }))
     expect(res.status).toBe(200)
@@ -244,7 +259,6 @@ describe('changing the password', () => {
     app.request('/api/auth/password', json(body, { cookie }))
 
   it('keeps every session without signOutOthers', async () => {
-    const email = 'martien@example.com'
     const here = await signIn(email, 'wachtwoord123')
     const there = await signIn(email, 'wachtwoord123')
     const res = await change(here, {
@@ -257,7 +271,6 @@ describe('changing the password', () => {
   })
 
   it('ends the other sessions, not this one, nor agent tokens', async () => {
-    const email = 'martien@example.com'
     const here = await signIn(email, 'nieuwwachtwoord1')
     const there = await signIn(email, 'nieuwwachtwoord1')
     const third = await signIn(email, 'nieuwwachtwoord1')
@@ -297,7 +310,6 @@ describe('changing the password', () => {
   })
 
   it('changes nothing when the current password is wrong', async () => {
-    const email = 'martien@example.com'
     const here = await signIn(email, 'wachtwoord123')
     const there = await signIn(email, 'wachtwoord123')
     const res = await change(here, {
