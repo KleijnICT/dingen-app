@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Changing your password offers "Also sign out on your other devices", on
+  by default: every other session of the account ends (browsers and apps);
+  this one stays signed in, and agents' tokens and Claude connections keep
+  working. `POST /api/auth/password` takes `signOutOthers` and answers
+  `signedOut` (`spec/api.md` §3.2, with the words for every client).
+- Calendar appointments stay in the server's time zone (`DINGEN_TIMEZONE`)
+  for 1.0, on every device; the README says so under Known limitations
+  and `spec/api.md` §8.3 tells clients not to convert them.
 - `spec/entities.md` §12: capturing a task from outside the app's window
   (sharing to Dingen on Android, the drawer on Linux, the field in the
   Omarchy plugin) is an optional platform function. It makes one task in

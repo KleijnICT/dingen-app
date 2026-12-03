@@ -25,6 +25,8 @@ export const NewPassword = z.object({
   /** Required unless the account has no password yet (a Home Assistant account). */
   currentPassword: z.string().min(1).max(1024).optional(),
   password: z.string().min(8).max(1024),
+  /** End every other session of the account (not agents' tokens or OAuth connections). Default false. */
+  signOutOthers: z.boolean().optional(),
 })
 
 export const TodaySeen = z.object({ date: CalendarDate })
@@ -360,8 +362,13 @@ export function authRoutes(options: AuthRouteOptions) {
     const user = c.get('user')
     if (!user) return c.json({ error: 'unauthorized' }, 401)
     try {
-      await c.get('auth').setPassword(user.id, parsed.data.password, parsed.data.currentPassword)
-      return c.json({ ok: true })
+      const signedOut = await c
+        .get('auth')
+        .setPassword(user.id, parsed.data.password, parsed.data.currentPassword, {
+          signOutOthers: parsed.data.signOutOthers,
+          keepSession: getCookie(c, SESSION_COOKIE),
+        })
+      return c.json({ ok: true as const, signedOut })
     } catch (err) {
       return handleAuthError(c, err)
     }

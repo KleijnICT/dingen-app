@@ -1,5 +1,5 @@
 import { newTask, ulid } from '@dingen/core'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { writeRegistration } from './admin/registration.js'
 import { createApp } from './app.js'
 import { openDatabase } from './db.js'
@@ -229,5 +229,95 @@ describe("Today's new tasks seen", () => {
     const anonymous = await app.request('/api/auth/today-seen', json({ date: '2026-11-19' }))
     expect(anonymous.status).toBe(401)
     own.close()
+  })
+})
+
+describe('changing the password', () => {
+  // Its own server: the login lock of the tests above must not reach these accounts.
+  const own = openDatabase(':memory:')
+  afterAll(() => own.close())
+  const app = createApp({
+    db: own.db,
+    version: 'test',
+    sqliteVersion: own.sqliteVersion,
+    registrationOpen: true,
+  })
+  const database = own
+  const email = 'pw@example.com'
+  beforeAll(async () => {
+    const res = await app.request('/api/auth/register', json({ email, password: 'wachtwoord123' }))
+    expect(res.status).toBe(201)
+  })
+  async function signIn(email: string, password: string) {
+    const res = await app.request('/api/auth/login', json({ email, password }))
+    expect(res.status).toBe(200)
+    return res.headers.get('set-cookie') ?? ''
+  }
+  const me = async (cookie: string) =>
+    (await app.request('/api/auth/me', { headers: { cookie } })).status
+  const change = (cookie: string, body: Record<string, unknown>) =>
+    app.request('/api/auth/password', json(body, { cookie }))
+
+  it('keeps every session without signOutOthers', async () => {
+    const here = await signIn(email, 'wachtwoord123')
+    const there = await signIn(email, 'wachtwoord123')
+    const res = await change(here, {
+      currentPassword: 'wachtwoord123',
+      password: 'nieuwwachtwoord1',
+    })
+    expect(await res.json()).toEqual({ ok: true, signedOut: 0 })
+    expect(await me(here)).toBe(200)
+    expect(await me(there)).toBe(200)
+  })
+
+  it('ends the other sessions, not this one, nor agent tokens', async () => {
+    const here = await signIn(email, 'nieuwwachtwoord1')
+    const there = await signIn(email, 'nieuwwachtwoord1')
+    const third = await signIn(email, 'nieuwwachtwoord1')
+    const agent = await app.request(
+      '/api/agents',
+      json(
+        { name: 'pw', icon: 'bot', color: 'gray', grants: [{ scope: 'all', level: 'read' }] },
+        { cookie: here },
+      ),
+    )
+    const { token } = await agent.json()
+    // Someone else's session stays as well.
+    database.sqlite.exec(
+      "insert into users (id, email, password_hash, created_at) values ('pw-other', 'pw-other@example.com', 'x', '2026-01-01');" +
+        "insert into sessions (id, user_id, created_at, expires_at, last_seen_at) values ('pw-other-session', 'pw-other', '2026-01-01', '2999-01-01', '2026-01-01')",
+    )
+
+    const res = await change(here, {
+      currentPassword: 'nieuwwachtwoord1',
+      password: 'wachtwoord123',
+      signOutOthers: true,
+    })
+    const body = await res.json()
+    expect(body.ok).toBe(true)
+    expect(body.signedOut).toBeGreaterThanOrEqual(2)
+    expect(await me(here)).toBe(200)
+    expect(await me(there)).toBe(401)
+    expect(await me(third)).toBe(401)
+    const sync = await app.request('/api/sync/snapshot', {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    expect(sync.status).not.toBe(401)
+    const kept = database.sqlite
+      .prepare("select 1 from sessions where id = 'pw-other-session'")
+      .get()
+    expect(kept).toBeTruthy()
+  })
+
+  it('changes nothing when the current password is wrong', async () => {
+    const here = await signIn(email, 'wachtwoord123')
+    const there = await signIn(email, 'wachtwoord123')
+    const res = await change(here, {
+      currentPassword: 'fout-wachtwoord',
+      password: 'nog-een-wachtwoord',
+      signOutOthers: true,
+    })
+    expect(res.status).toBe(401)
+    expect(await me(there)).toBe(200)
   })
 })
