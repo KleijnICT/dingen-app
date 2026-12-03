@@ -360,16 +360,48 @@ Auth: session. Changes the password, or sets the first one for an account
 without one.
 
 ```json
-{ "currentPassword": "correct horse battery", "password": "a new longer password" }
+{
+  "currentPassword": "correct horse battery",
+  "password": "a new longer password",
+  "signOutOthers": true
+}
 ```
 
-| Field             | Rules                                                                                              |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| `password`        | 8 to 1024 characters.                                                                              |
-| `currentPassword` | 1 to 1024 characters. Required when the account has a password (`hasPassword`); ignored otherwise. |
+| Field             | Rules                                                                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `password`        | 8 to 1024 characters.                                                                                                               |
+| `currentPassword` | 1 to 1024 characters. Required when the account has a password (`hasPassword`); ignored otherwise.                                  |
+| `signOutOthers`   | Boolean, optional, default `false`. `true` ends every other session of the account, in browsers and apps, together with the change. |
 
-**Response 200** `{"ok": true}`. Other sessions of the account, and its
-agents' tokens, stay valid.
+**Response 200**
+
+```json
+{ "ok": true, "signedOut": 2 }
+```
+
+`signedOut` is the number of sessions that ended: `0` without
+`signOutOthers`. The session that made the call stays signed in with the
+same cookie; there is no new one. Agents' tokens (`dgn_`) and connections
+made by signing in (OAuth, `spec/mcp-oauth.md`) always stay valid; they are
+ended under Settings → Agents. Through Home Assistant ingress there is no
+session cookie, so `true` ends every session of the account. When the
+current password is wrong nothing changes.
+
+A server before 1.0.0-rc.1 ignores `signOutOthers` (unknown fields are
+dropped, not refused) and answers `{"ok": true}` without `signedOut`; a
+client may always send the field and treats a missing `signedOut` as "no
+other session was ended".
+
+**On the screen.** Every client that lets the user change the password
+shows the choice, **on** by default, with the same words:
+
+| Key              | English                                                                                                                                                                                  | Nederlands                                                                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The choice       | Also sign out on your other devices                                                                                                                                                      | Ook uitloggen op je andere apparaten                                                                                                                                                             |
+| Below it         | Other browsers and the apps on your phone and computer will ask for the new password. You stay signed in here. Agents and Claude connections keep working; you manage them under Agents. | Andere browsers en de apps op je telefoon en computer vragen dan om het nieuwe wachtwoord. Hier blijf je ingelogd. Agents en verbindingen met Claude blijven werken; die beheer je onder Agents. |
+| Saved, 0 ended   | Password saved.                                                                                                                                                                          | Wachtwoord opgeslagen.                                                                                                                                                                           |
+| Saved, 1 ended   | Password saved. Signed out on 1 other device.                                                                                                                                            | Wachtwoord opgeslagen. Uitgelogd op 1 ander apparaat.                                                                                                                                            |
+| Saved, `n` ended | Password saved. Signed out on {n} other devices.                                                                                                                                         | Wachtwoord opgeslagen. Uitgelogd op {n} andere apparaten.                                                                                                                                        |
 
 | Status | Body                                      | When                                                                                         |
 | ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -1450,9 +1482,9 @@ facts. The open points of the sync protocol (protocol.md §12) also apply.
 8. **The 2xx answers of `DELETE /api/invitations/:id` and of turning off
    two-step verification do not say whether anything changed** (already
    withdrawn, already off).
-9. **No endpoint to list or end other sessions** of the account, for
-   example after changing the password (protocol.md §12.3). Changing the
-   password keeps every session; only a reset link signs them all out.
+9. **No endpoint to list sessions or end one of them.** Changing the
+   password can end all the others (§3.2, `signOutOthers`), and a reset
+   link ends them all; there is no list of devices.
 10. **`last_admin` cannot be reached over HTTP.** The guard exists, but the
     administrator making the request always counts as another unblocked
     administrator.

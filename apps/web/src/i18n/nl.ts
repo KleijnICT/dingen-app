@@ -222,6 +222,11 @@ export const nl: Messages = {
   'account.password.new': 'Nieuw wachtwoord (minstens 8 tekens)',
   'account.password.save': 'Wachtwoord opslaan',
   'account.password.saved': 'Wachtwoord opgeslagen.',
+  'account.password.signOutOthers': 'Ook uitloggen op je andere apparaten',
+  'account.password.signOutOthersHint':
+    'Andere browsers en de apps op je telefoon en computer vragen dan om het nieuwe wachtwoord. Hier blijf je ingelogd. Agents en verbindingen met Claude blijven werken; die beheer je onder Agents.',
+  'account.password.savedSignedOutOne': 'Wachtwoord opgeslagen. Uitgelogd op 1 ander apparaat.',
+  'account.password.savedSignedOut': 'Wachtwoord opgeslagen. Uitgelogd op {n} andere apparaten.',
   'account.password.wrong': 'Het huidige wachtwoord klopt niet.',
   'account.password.tooShort': 'Het nieuwe wachtwoord moet minstens 8 tekens hebben.',
   'account.language': 'Taal',

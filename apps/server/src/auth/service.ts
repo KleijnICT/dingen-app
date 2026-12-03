@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { ulid } from '@dingen/core'
-import { and, count, eq, gt, isNull } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, ne } from 'drizzle-orm'
 import { sha256 } from '../agents/service.js'
 import type { RegistrationMode } from '../config.js'
 import type { Db } from '../db.js'
@@ -262,20 +262,24 @@ export class AuthService {
     })
   }
 
-  /**
-   * Sets a new password. The current one is required, except for an account
-   * that has none yet (a Home Assistant account). Other sessions stay valid.
-   */
   /** Remembers that the user saw Today's new tasks on `date`. */
   markTodaySeen(userId: string, date: string): void {
     this.db.update(users).set({ todaySeenOn: date }).where(eq(users.id, userId)).run()
   }
 
+  /**
+   * Sets a new password. The current one is required, except for an account
+   * that has none yet (a Home Assistant account). With `signOutOthers`
+   * every session of the account ends except `keepSession` (the token of
+   * the session that asks); agents' tokens and OAuth connections stay.
+   * Returns how many sessions ended.
+   */
   async setPassword(
     userId: string,
     newPassword: string,
     currentPassword: string | undefined,
-  ): Promise<void> {
+    options: { signOutOthers?: boolean | undefined; keepSession?: string | undefined } = {},
+  ): Promise<number> {
     const row = this.db.select().from(users).where(eq(users.id, userId)).get()
     if (!row) throw new AuthError('invalid_credentials')
     if (hasUsablePassword(row.passwordHash)) {
@@ -289,7 +293,19 @@ export class AuthService {
       this.failedAttempts.delete(attemptKey)
     }
     const passwordHash = await hashPassword(newPassword)
-    this.db.update(users).set({ passwordHash }).where(eq(users.id, userId)).run()
+    return this.db.transaction((tx) => {
+      tx.update(users).set({ passwordHash }).where(eq(users.id, userId)).run()
+      if (!options.signOutOthers) return 0
+      const keep = options.keepSession ? sha256(options.keepSession) : null
+      return tx
+        .delete(sessions)
+        .where(
+          keep
+            ? and(eq(sessions.userId, userId), ne(sessions.id, keep))
+            : eq(sessions.userId, userId),
+        )
+        .run().changes
+    })
   }
 
   /**

@@ -231,6 +231,11 @@ export const en = {
   'account.password.new': 'New password (at least 8 characters)',
   'account.password.save': 'Save password',
   'account.password.saved': 'Password saved.',
+  'account.password.signOutOthers': 'Also sign out on your other devices',
+  'account.password.signOutOthersHint':
+    'Other browsers and the apps on your phone and computer will ask for the new password. You stay signed in here. Agents and Claude connections keep working; you manage them under Agents.',
+  'account.password.savedSignedOutOne': 'Password saved. Signed out on 1 other device.',
+  'account.password.savedSignedOut': 'Password saved. Signed out on {n} other devices.',
   'account.password.wrong': 'The current password is not correct.',
   'account.password.tooShort': 'The new password needs at least 8 characters.',
   'account.language': 'Language',

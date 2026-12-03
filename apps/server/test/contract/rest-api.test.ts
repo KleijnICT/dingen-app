@@ -73,6 +73,7 @@ import { MAX_IMPORT_BYTES } from '../../src/routes/data.js'
 const Iso = z.iso.datetime()
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const Ok = z.strictObject({ ok: z.literal(true) })
+const PasswordChanged = z.strictObject({ ok: z.literal(true), signedOut: z.int().min(0) })
 /** Every error: a code, sometimes with zod `issues`, a `detail` or a `message`. */
 const ErrorBody = z.strictObject({
   error: z.string(),
@@ -396,7 +397,7 @@ const ENDPOINTS: Endpoint[] = [
     path: '/api/auth/password',
     auth: 'session',
     body: NewPassword,
-    answers: { 200: Ok },
+    answers: { 200: PasswordChanged },
     errors: [
       invalidBody,
       [400, 'password_required'],
