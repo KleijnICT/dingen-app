@@ -450,6 +450,37 @@ reopened (§10).
 selected tasks at once follows §9.3: one after another, in the order of the
 list.
 
+**Dropping on another group.** A list that groups tasks by project or area
+(Today "By project", Anytime, Someday, and any other grouped list) lets the
+user drag tasks between groups. Dropping within the task's own group only
+reorders. Dropping on the group of **another** project or area (on its
+heading, between its tasks or below them), or on the group of tasks without
+one, would change the task's project or area: the client asks first and
+changes nothing until the answer.
+
+- The question names the task (or the number of tasks of a selection) and
+  where it goes, with two buttons: **Move** (the default, Enter) and
+  **Cancel** (also Escape or a tap outside). Cancel puts everything back
+  where it was; Move applies the drop as it would have without the question
+  (`moveTask`, `conformance/actions.json`), with the order where it was
+  dropped.
+- No question when the container stays the same: another group of the same
+  project (for example the same project under This Evening) only changes
+  the date or the evening. No question when dropping on a project, area or
+  list in the sidebar (or menu, or drawer): that names its target.
+- A selection asks once, for all its tasks.
+
+| Case                      | English                                      | Nederlands                                 |
+| ------------------------- | -------------------------------------------- | ------------------------------------------ |
+| One task                  | Move "{task}" to {target}?                   | "{task}" naar {target} verplaatsen?        |
+| Several                   | Move {n} tasks to {target}?                  | {n} taken naar {target} verplaatsen?       |
+| One task, no project/area | Move "{task}" out of its project or area?    | "{task}" uit zijn project of gebied halen? |
+| Several, no project/area  | Move {n} tasks out of their project or area? | {n} taken uit hun project of gebied halen? |
+| The buttons               | Move · Cancel                                | Verplaatsen · Annuleren                    |
+
+`{task}` is the task's title ("Untitled" / "Zonder titel" when it has
+none), `{target}` the project's or area's title.
+
 **A soft sound when something is checked off.** A client plays one short,
 soft sound when the user completes a task or a project in that client: with
 the checkbox in any list, in the task's panel or page, from a menu, or with a

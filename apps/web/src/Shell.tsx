@@ -17,6 +17,7 @@ import { useCalendarFeed } from './calendar.js'
 import { AreaPage } from './components/AreaPage.js'
 import { ListPage } from './components/ListPage.js'
 import { LogbookPage } from './components/LogbookPage.js'
+import { MoveQuestion } from './components/MoveQuestion.js'
 import { ContentHead } from './components/Pane.js'
 import { ProjectPage } from './components/ProjectPage.js'
 import { ResizeHandle } from './components/ResizeHandle.js'
@@ -28,7 +29,12 @@ import { SideSlot } from './components/SideSlot.js'
 import { PanelSlot } from './components/TaskPanel.js'
 import { ShellActions, ToolbarSlot } from './components/Toolbar.js'
 import { UpdateNotice } from './components/UpdateNotice.js'
-import { type DragData, draggedTasks, handleDragEnd } from './dnd.js'
+import {
+  type DragData,
+  draggedTasks,
+  handleDragEnd,
+  type MoveQuestion as PendingMove,
+} from './dnd.js'
 import { focusActive, focusKeyAction } from './focus.js'
 import { useT } from './i18n/index.js'
 import { LISTS } from './lists.js'
@@ -76,6 +82,15 @@ export function Shell({ user, onSignedOut }: Props) {
   const focusPref = useFocusMode()
   const route = parseRoute(path)
   const [dragging, setDragging] = useState<DragData | null>(null)
+  // A drop into another project's group waits for an answer (spec/entities.md §11).
+  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
+  const answerMove = useCallback(
+    (move: boolean) => {
+      if (move) pendingMove?.apply()
+      setPendingMove(null)
+    },
+    [pendingMove],
+  )
   const [settingsOpen, setSettingsOpen] = useState(route.kind === 'account')
   // `/account?tab=admin` (the link in a mail to the administrator) opens on that tab.
   const [linkedTab] = useState(() =>
@@ -109,7 +124,7 @@ export function Shell({ user, onSignedOut }: Props) {
   const onDragEnd = useCallback(
     (e: DragEndEvent) => {
       setDragging(null)
-      handleDragEnd(engine, ws, e)
+      setPendingMove(handleDragEnd(engine, ws, e))
     },
     [engine, ws],
   )
@@ -327,6 +342,7 @@ export function Shell({ user, onSignedOut }: Props) {
             {dragging && <DragGhost data={dragging} />}
           </DragOverlay>
         </DndContext>
+        {pendingMove && <MoveQuestion question={pendingMove} onAnswer={answerMove} />}
         {settingsOpen && (
           <Settings
             user={user}

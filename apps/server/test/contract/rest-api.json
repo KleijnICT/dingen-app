@@ -694,6 +694,9 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 1024
+          },
+          "signOutOthers": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -708,10 +711,16 @@
             "ok": {
               "type": "boolean",
               "const": true
+            },
+            "signedOut": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
-            "ok"
+            "ok",
+            "signedOut"
           ],
           "additionalProperties": false
         }

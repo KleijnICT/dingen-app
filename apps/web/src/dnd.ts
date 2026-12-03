@@ -79,10 +79,33 @@ export function blockIndex(
   return siblings.slice(0, below ? at + 1 : at).filter((s) => !moving.has(s.id)).length
 }
 
-export function handleDragEnd(engine: SyncEngine, ws: Workspace, event: DragEndEvent): void {
+/**
+ * A drop that would move tasks to another project or area by landing in that project's group
+ * (Today by project, Anytime, Someday). It is not applied until the user says Move
+ * (spec/entities.md §11, "Dropping on another group"); Cancel leaves everything as it was.
+ */
+export interface MoveQuestion {
+  tasks: Task[]
+  /** Where they would go: null means out of every project and area. */
+  target:
+    | { kind: 'project'; project: Project | undefined }
+    | { kind: 'area'; area: Area | undefined }
+    | null
+  apply: () => void
+}
+
+/**
+ * Applies a drop, or returns the question to ask first when the drop would move tasks into
+ * another project's or area's group.
+ */
+export function handleDragEnd(
+  engine: SyncEngine,
+  ws: Workspace,
+  event: DragEndEvent,
+): MoveQuestion | null {
   const active = event.active.data.current as DragData | undefined
   const over = event.over?.data.current as DropData | undefined
-  if (!active || !over || event.active.id === event.over?.id) return
+  if (!active || !over || event.active.id === event.over?.id) return null
 
   // Where the dragged item's centre ended up relative to the target's centre.
   const activeRect = event.active.rect.current.translated
@@ -92,10 +115,11 @@ export function handleDragEnd(engine: SyncEngine, ws: Workspace, event: DragEndE
       ? activeRect.top + activeRect.height / 2 > overRect.top + overRect.height / 2
       : false
 
-  if (active.type === 'task') dropTask(engine, ws, active, over, below)
-  else if (active.type === 'project') dropProject(engine, ws, active.project, over, below)
+  if (active.type === 'task') return dropTask(engine, ws, active, over, below)
+  if (active.type === 'project') dropProject(engine, ws, active.project, over, below)
   else if (active.type === 'area') dropArea(engine, ws, active.area, over, below)
   else if (active.type === 'checklistItem') dropChecklistItem(engine, ws, active, over, below)
+  return null
 }
 
 function dropChecklistItem(
@@ -123,38 +147,91 @@ function dropTask(
   active: Extract<DragData, { type: 'task' }>,
   over: DropData,
   below: boolean,
-): void {
+): MoveQuestion | null {
   const tasks = draggedTasks(active.task, active.selection)
   const moving = new Set(tasks.map((t) => t.id))
   switch (over.type) {
     case 'list': {
       const target = listTarget(over.listId, ws.today)
       if (target) moveTasks(engine, ws, tasks, target)
-      return
+      return null
     }
+    // The sidebar names its target, so dropping there moves at once.
     case 'project':
       moveTasks(engine, ws, tasks, { kind: 'project', projectId: over.project.id })
-      return
+      return null
     case 'area':
       moveTasks(engine, ws, tasks, { kind: 'area', areaId: over.area.id })
-      return
+      return null
     case 'group': {
-      const last = over.siblings.filter((s) => !moving.has(s.id)).at(-1)
-      const key = orderKey(over.group)
-      const orders = ordersBetween(last ? key(last) : null, null, tasks.length)
-      landTasks(engine, ws, active, tasks, over, orders)
-      return
+      const apply = () => {
+        const last = over.siblings.filter((s) => !moving.has(s.id)).at(-1)
+        const key = orderKey(over.group)
+        const orders = ordersBetween(last ? key(last) : null, null, tasks.length)
+        landTasks(engine, ws, active, tasks, over, orders)
+      }
+      return askOrApply(ws, active, tasks, over, apply)
     }
     case 'task': {
       const index = blockIndex(over.siblings, over.task.id, moving, below)
-      if (index === null) return
-      const siblings = over.siblings.filter((s) => !moving.has(s.id))
-      const field = over.group.orderField ?? 'order'
-      const { orders, renumber } = placeBlockAt(siblings, index, tasks.length, orderKey(over.group))
-      for (const [id, o] of renumber) engine.mutate('task', id, { [field]: o })
-      landTasks(engine, ws, active, tasks, over, orders)
-      return
+      if (index === null) return null
+      const apply = () => {
+        const siblings = over.siblings.filter((s) => !moving.has(s.id))
+        const field = over.group.orderField ?? 'order'
+        const { orders, renumber } = placeBlockAt(
+          siblings,
+          index,
+          tasks.length,
+          orderKey(over.group),
+        )
+        for (const [id, o] of renumber) engine.mutate('task', id, { [field]: o })
+        landTasks(engine, ws, active, tasks, over, orders)
+      }
+      return askOrApply(ws, active, tasks, over, apply)
     }
+  }
+  return null
+}
+
+/**
+ * Applies a drop into a group at once, unless it takes a task into another project or area
+ * (or out of its own): then it returns the question instead.
+ */
+function askOrApply(
+  ws: Workspace,
+  active: Extract<DragData, { type: 'task' }>,
+  tasks: Task[],
+  over: { group: TaskGroupInfo; siblings: Task[] },
+  apply: () => void,
+): MoveQuestion | null {
+  const target = over.group.target
+  if (!target || target.kind === 'when') {
+    apply()
+    return null
+  }
+  const inGroup = new Set(over.siblings.map((s) => s.id))
+  if (over.group.key === active.group.key) inGroup.add(active.task.id)
+  const changes = tasks.some((task) => {
+    if (inGroup.has(task.id)) return false
+    const fields = moveFields(ws, task, target)
+    return (
+      ('projectId' in fields && fields.projectId !== task.projectId) ||
+      ('areaId' in fields && fields.areaId !== task.areaId)
+    )
+  })
+  if (!changes) {
+    apply()
+    return null
+  }
+  return {
+    tasks,
+    target:
+      target.kind === 'project'
+        ? { kind: 'project', project: ws.projectById.get(target.projectId) }
+        : target.kind === 'area'
+          ? { kind: 'area', area: ws.areaById.get(target.areaId) }
+          : null,
+    apply,
   }
 }
 

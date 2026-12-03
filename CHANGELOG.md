@@ -6,6 +6,23 @@
   base size is 17px instead of 15px, and every size grows with it. Text
   also follows the browser's own text-size setting now (the base was a
   fixed 15px).
+- The migration tests now hold a database of every release before 1.0:
+  test databases of 1.0.0-beta.2 to beta.5 were added, each made by that
+  release's own code, with a morning task, a calendar in an area and
+  invitations besides the earlier data.
+- Dragging a task onto the group of another project or area (Today by
+  project, Anytime, Someday) asks "Move "…" to …?" first, with Move and
+  Cancel; Cancel leaves it where it was. Reordering within a group and
+  dropping on the sidebar move at once, as before. The rule and the words
+  are in `spec/entities.md` §11 for every client.
+- Changing your password offers "Also sign out on your other devices", on
+  by default: every other session of the account ends (browsers and apps);
+  this one stays signed in, and agents' tokens and Claude connections keep
+  working. `POST /api/auth/password` takes `signOutOthers` and answers
+  `signedOut` (`spec/api.md` §3.2, with the words for every client).
+- Calendar appointments stay in the server's time zone (`DINGEN_TIMEZONE`)
+  for 1.0, on every device; the README says so under Known limitations
+  and `spec/api.md` §8.3 tells clients not to convert them.
 - `spec/entities.md` §12: capturing a task from outside the app's window
   (sharing to Dingen on Android, the drawer on Linux, the field in the
   Omarchy plugin) is an optional platform function. It makes one task in

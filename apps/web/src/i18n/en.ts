@@ -165,6 +165,11 @@ export const en = {
   'today.focus': 'Focus',
   'today.focus.hint': "Only today's tasks, full width (F; Esc to leave)",
   'confirm.cancel': 'Cancel',
+  'move.question': 'Move "{task}" to {target}?',
+  'move.questionMany': 'Move {n} tasks to {target}?',
+  'move.questionOut': 'Move "{task}" out of its project or area?',
+  'move.questionOutMany': 'Move {n} tasks out of their project or area?',
+  'move.confirm': 'Move',
 
   // Deadlines and repeating
   'deadline.label': 'Deadline',
@@ -231,6 +236,11 @@ export const en = {
   'account.password.new': 'New password (at least 8 characters)',
   'account.password.save': 'Save password',
   'account.password.saved': 'Password saved.',
+  'account.password.signOutOthers': 'Also sign out on your other devices',
+  'account.password.signOutOthersHint':
+    'Other browsers and the apps on your phone and computer will ask for the new password. You stay signed in here. Agents and Claude connections keep working; you manage them under Agents.',
+  'account.password.savedSignedOutOne': 'Password saved. Signed out on 1 other device.',
+  'account.password.savedSignedOut': 'Password saved. Signed out on {n} other devices.',
   'account.password.wrong': 'The current password is not correct.',
   'account.password.tooShort': 'The new password needs at least 8 characters.',
   'account.language': 'Language',

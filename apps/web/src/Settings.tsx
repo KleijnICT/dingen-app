@@ -202,6 +202,8 @@ function PasswordForm({ hasPassword: initial }: { hasPassword: boolean }) {
   const [hasPassword, setHasPassword] = useState(initial)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
+  // On by default (spec/api.md §3.2): a new password usually means "keep the others out".
+  const [signOutOthers, setSignOutOthers] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -210,14 +212,22 @@ function PasswordForm({ hasPassword: initial }: { hasPassword: boolean }) {
     setBusy(true)
     setMessage(null)
     try {
-      await api.post('/api/auth/password', {
+      const { signedOut } = await api.post<{ signedOut?: number }>('/api/auth/password', {
         password: next,
+        signOutOthers,
         ...(hasPassword ? { currentPassword: current } : {}),
       })
       setHasPassword(true)
       setCurrent('')
       setNext('')
-      setMessage({ ok: true, text: t('account.password.saved') })
+      const n = signedOut ?? 0
+      const text =
+        n === 0
+          ? t('account.password.saved')
+          : n === 1
+            ? t('account.password.savedSignedOutOne')
+            : t('account.password.savedSignedOut', { n })
+      setMessage({ ok: true, text })
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined
       const text =
@@ -258,6 +268,17 @@ function PasswordForm({ hasPassword: initial }: { hasPassword: boolean }) {
           required
         />
       </label>
+      <div className="settings-field">
+        <label className="reminder-switch">
+          <input
+            type="checkbox"
+            checked={signOutOthers}
+            onChange={(e) => setSignOutOthers(e.target.checked)}
+          />
+          {t('account.password.signOutOthers')}
+        </label>
+        <p className="muted">{t('account.password.signOutOthersHint')}</p>
+      </div>
       <div>
         <button type="submit" className="button-primary" disabled={busy}>
           {t('account.password.save')}

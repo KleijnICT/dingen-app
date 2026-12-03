@@ -571,6 +571,9 @@ An example file is in [examples/import-example.csv](examples/import-example.csv)
 - No sharing of areas and projects with other people yet; that comes after
   the beta.
 - Calendars are read-only ICS feeds; no CalDAV.
+- Calendar appointments are shown in the server's time zone
+  (`DINGEN_TIMEZONE`), on every device: a phone or laptop in another time
+  zone shows the same clock times as the server. This stays so in 1.0.
 - Connecting Claude by signing in (OAuth) needs Dingen on its own `https`
   address: not under a path prefix and not through Home Assistant ingress.
 
