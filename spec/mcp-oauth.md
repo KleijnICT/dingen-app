@@ -324,7 +324,9 @@ unused) and is listed and ended in Settings → Agents.
    one line with a link. A reset link ("someone may have my password") also
    ends the connections made by signing in, since they were allowed from a
    session; agent tokens (`dgn_`) stay, as today. Changing the password
-   offers "Sign out everywhere else" (RC.md 2.10).
+   offers "Also sign out on your other devices", on by default (decided
+   and built: api.md §3.2); it ends sessions only, not OAuth connections or
+   agent tokens.
 
 **Questions.** (a) Sessions 30 days from last use, as in 1? Or 90 days, as
 OAuth? (b) The device list before 1.0, or after? (c) Should a reset link
