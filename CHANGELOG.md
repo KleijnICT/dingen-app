@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Larger text on phones: on a touch screen up to 720px wide the web app's
+  base size is 17px instead of 15px, and every size grows with it. Text
+  also follows the browser's own text-size setting now (the base was a
+  fixed 15px).
 - `spec/entities.md` §12: capturing a task from outside the app's window
   (sharing to Dingen on Android, the drawer on Linux, the field in the
   Omarchy plugin) is an optional platform function. It makes one task in
