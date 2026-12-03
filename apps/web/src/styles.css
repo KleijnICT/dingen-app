@@ -65,7 +65,9 @@
   --row-x: 10px; /* a row's side inset and the gap from its icon to its text */
   --indent: calc(var(--check-size) + var(--row-x)); /* 30px: everything "after the circle" */
 
-  /* --- Type. The root is 15px, so 1rem = 15px. --- */
+  /* --- Type. The root is 15px at the browser's default text size, so 1rem = 15px;
+     17px on phones (see the :root rule below the tokens). Sizes are in rem so they
+     follow it and keep their proportions. --- */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-xs: 0.75rem; /* ~11px: meta in rows (dates, tags, captions) */
@@ -73,7 +75,7 @@
   --text-md: 1rem; /* 15px: body */
   --text-lg: 1.125rem; /* ~17px: panel and editor titles */
   --text-xl: 1.8rem; /* 27px: page titles */
-  --text-touch: 16px; /* inputs on phones: iOS zooms into anything smaller */
+  --text-touch: max(16px, 1rem); /* inputs on phones: iOS zooms into anything smaller */
   --weight-regular: 400;
   --weight-medium: 500; /* navigation, chips, labels, quiet buttons */
   --weight-strong: 600; /* section headings, primary buttons */
@@ -116,8 +118,17 @@
   --sheet-w: 280px;
 
   font-family: var(--font-ui);
-  font-size: 15px;
+  /* 15px at the browser's default of 16px; a larger text size in the browser's
+     settings makes everything larger with it (a fixed 15px would ignore it). */
+  font-size: 93.75%;
   color-scheme: light dark;
+}
+/* Phones: a touch screen of phone width is held further from the eye's sharp
+   range and read on the move; 17px body (and every rem with it) instead of 15px. */
+@media (pointer: coarse) and (max-width: 720px) {
+  :root {
+    font-size: 106.25%;
+  }
 }
 @media (prefers-color-scheme: dark) {
   :root {

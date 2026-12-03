@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Larger text on phones: on a touch screen up to 720px wide the web app's
+  base size is 17px instead of 15px, and every size grows with it. Text
+  also follows the browser's own text-size setting now (the base was a
+  fixed 15px).
 - The migration tests now hold a database of every release before 1.0:
   test databases of 1.0.0-beta.2 to beta.5 were added, each made by that
   release's own code, with a morning task, a calendar in an area and

@@ -23,7 +23,12 @@ tokens, one component per job, and a few rules. Everything here lives in
 
 ## Tokens
 
-The root font size is 15px, so `1rem` is 15px.
+The root font size is 15px, so `1rem` is 15px. It is set as a percentage
+(93.75% of the browser's text size), so a larger text size in the browser
+makes everything larger with it. On phones (a coarse pointer and at most
+720px wide) the root is 17px (106.25%): every size below is in `rem` and
+grows with it, so the proportions stay. Sizes in the table are at the 15px
+root.
 
 ### Colour
 
@@ -69,14 +74,14 @@ on them:
 
 ### Type
 
-| Token          | Size  | Use                                           |
-| -------------- | ----- | --------------------------------------------- |
-| `--text-xs`    | ~11px | Meta in rows: dates, tags, captions           |
-| `--text-sm`    | ~13px | Secondary text, section headings, chips       |
-| `--text-md`    | 15px  | Body                                          |
-| `--text-lg`    | ~17px | Panel and editor titles                       |
-| `--text-xl`    | 27px  | Page titles                                   |
-| `--text-touch` | 16px  | Inputs on phones (smaller ones make iOS zoom) |
+| Token          | Size  | Use                                                                      |
+| -------------- | ----- | ------------------------------------------------------------------------ |
+| `--text-xs`    | ~11px | Meta in rows: dates, tags, captions                                      |
+| `--text-sm`    | ~13px | Secondary text, section headings, chips                                  |
+| `--text-md`    | 15px  | Body                                                                     |
+| `--text-lg`    | ~17px | Panel and editor titles                                                  |
+| `--text-xl`    | 27px  | Page titles                                                              |
+| `--text-touch` | 16px+ | Inputs on phones (smaller ones make iOS zoom); never below the body size |
 
 Weights: `--weight-regular` 400 (body), `--weight-medium` 500 (navigation,
 chips, labels, quiet buttons), `--weight-strong` 600 (section headings,
