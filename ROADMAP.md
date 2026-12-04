@@ -3,26 +3,29 @@
 Where Dingen is heading. Phases, not dates: each phase starts when the
 previous one is done, with an exception now and then.
 
-## Now: the beta
+## Now: the release candidate
 
-Phases 1 and 2 are done, and Dingen is in beta: 1.0.0-beta.5 is out. What the
-beta promises:
+Phases 1 and 2 are done, and 1.0.0-rc.1 is the release candidate for 1.0.0:
+the server, the web app and the Linux and Android apps. What it promises:
 
 - The sync protocol (4) stays compatible until 2.0: it only grows, with new
   optional fields and new entity types. Apps you install now keep syncing.
 - Every release migrates databases from every earlier release, with a backup
   first.
-- The MCP tools may still change until 1.0.
+- The MCP tools were reviewed for 1.0 and are meant to stay as they are in
+  1.x; until 1.0.0 they change only if the release candidate shows a
+  problem.
 - From 1.0.0 on the version number tells you what a product can do:
   `<major>.<minor>` is the feature set and is the same for the server and
   every app, the last number counts bugfix releases per product. So server
   1.0.3 and an app 1.0.1 do the same things. The rules are in
   [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
-Version 1.0.0 follows after the beta.
+Version 1.0.0 follows when the release candidate holds up.
 
 Done ahead of its phase: the Home Assistant app (phase 5), with Dingen in the
-Home Assistant sidebar.
+Home Assistant sidebar, and OAuth for the MCP server (phase 6), so Dingen
+works as a connector in Claude.
 
 ## 1. Feature complete (done)
 
@@ -42,8 +45,9 @@ Home Assistant sidebar.
 
 ## 3. Native apps
 
-In development, in parallel: Android; iOS, iPadOS and macOS; Linux; a
-terminal app for macOS and Linux; Windows. Native per platform, open source,
+Linux and Android are release candidates with 1.0.0-rc.1, released on
+GitHub (Android also through Obtainium). In development: iOS, iPadOS and
+macOS; a terminal app for macOS and Linux; Windows. Native per platform, open source,
 working with any Dingen server.
 
 - The first version of each app is for daily use: sign in to a server, work
@@ -72,7 +76,6 @@ apps at once.
 - PostgreSQL as an alternative to SQLite
 - The same features as self-hosted; you pay for not having to run it
 - Moving between hosted and self-hosted in both directions via export
-- OAuth for the MCP server, so Dingen works as a connector in Claude
 - Capture by e-mail to the Inbox
 
 ## Later

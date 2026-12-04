@@ -1,28 +1,79 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.1
 
-- Larger text on phones: on a touch screen up to 720px wide the web app's
-  base size is 17px instead of 15px, and every size grows with it. Text
-  also follows the browser's own text-size setting now (the base was a
-  fixed 15px).
-- The migration tests now hold a database of every release before 1.0:
-  test databases of 1.0.0-beta.2 to beta.5 were added, each made by that
-  release's own code, with a morning task, a calendar in an area and
-  invitations besides the earlier data.
-- Dragging a task onto the group of another project or area (Today by
-  project, Anytime, Someday) asks "Move "…" to …?" first, with Move and
-  Cancel; Cancel leaves it where it was. Reordering within a group and
-  dropping on the sidebar move at once, as before. The rule and the words
-  are in `spec/entities.md` §11 for every client.
+The release candidate for 1.0.0: connecting Claude by signing in, signing
+out your other devices when you change your password, a question before a
+drag moves a task to another project, a sound when you check something off,
+and the MCP tools in the shape they will keep in 1.x. A pre-release: it gets
+the image tags `1.0.0-rc.1` and `:rc`; `:latest` stays on the last final
+release, so a server on `:latest` does not get it.
+
+**Upgrading**
+
+- The sync protocol is unchanged (4): apps from 1.0.0-beta.1 on keep
+  syncing. Signing out the other devices on a password change needs this
+  server; older apps simply do not offer it.
+- One database migration runs, `0015_oauth`. It only adds: the tables
+  `oauth_clients` and `oauth_tokens`, and the columns `oauth_client_id` and
+  `last_used_at` on `agents`. Nothing existing is rewritten. As with every
+  migration, Dingen makes a `pre-update` backup in `/data/backups` first
+  (see "Updating" in the README).
+- MCP tools: `list_tasks` takes `assignedTo` and `maxDuration` (the old
+  `assigned_to` and `max_duration` still work in 1.x); there is a new tool
+  `reopen_project` (`complete_project` with `reopen: true` still works in
+  1.x). `evening` and `time` on `create_task` and `update_task`, and the
+  dayparts `morning` and `afternoon`, are gone: a call that still sends one
+  is refused. Use `daypart: "evening"` and `reminder` instead, and update
+  skills or scripts of your own that use them.
+- Connecting Claude by signing in (OAuth) needs `DINGEN_PUBLIC_URL` set to
+  an `https` address on its own host (not under a path prefix, not through
+  Home Assistant ingress), and for claude.ai a server reachable from the
+  internet. Agent tokens work as before.
+- Reload the web app to get the new version.
+- The apps of 1.0.0-rc.1 have their own notes. Android: the app ID is now
+  `app.dingen.client`, so it does not update the old app; open the old one
+  once while online, remove it, install the new one and sign in. Linux: the
+  move to the new ID is automatic (you stay signed in); quick entry opens
+  from `dingen capture` or a shortcut you set in Settings → General.
+
+### Added
+
+- Connect Claude by signing in: in claude.ai and the Claude apps you add
+  Dingen as a custom connector with its `/mcp` address, sign in to Dingen,
+  choose what Claude may reach and allow it. No token to copy. Dingen is its
+  own OAuth 2.1 server (PKCE, client ID metadata documents and dynamic
+  registration, refresh tokens that rotate); every connection becomes an
+  agent in Settings > Agents, marked "connected by signing in", where you
+  change its access or disconnect it. `spec/mcp-oauth.md` has the details.
 - Changing your password offers "Also sign out on your other devices", on
   by default: every other session of the account ends (browsers and apps);
   this one stays signed in, and agents' tokens and Claude connections keep
   working. `POST /api/auth/password` takes `signOutOthers` and answers
   `signedOut` (`spec/api.md` §3.2, with the words for every client).
-- Calendar appointments stay in the server's time zone (`DINGEN_TIMEZONE`)
-  for 1.0, on every device; the README says so under Known limitations
-  and `spec/api.md` §8.3 tells clients not to convert them.
+- Dragging a task onto the group of another project or area (Today by
+  project, Anytime, Someday) asks "Move "…" to …?" first, with Move and
+  Cancel; Cancel leaves it where it was. Reordering within a group and
+  dropping on the sidebar move at once, as before. The rule and the words
+  are in `spec/entities.md` §11 for every client.
+- A soft sound when you check something off: one gentle strike of a small
+  singing bowl when you complete a task or a project in the web app. Not
+  when you reopen, cancel or delete, not for checklist items, not for
+  changes that come in from another device or an agent, and not when a
+  task is completed from a reminder's notification. Settings > General has
+  "Sound when you check something off", with a button to hear it; it is on
+  by default and kept per device. The sound is made by a script in this
+  repository (`scripts/sounds/make.mjs`), not taken from anywhere; it is
+  part of the app, so it works offline and nothing is fetched from outside.
+  `spec/entities.md` §11 has the rules for the other apps.
+- MCP: the server speaks protocol 2026-07-28 as well, the revision without
+  the `initialize` handshake, next to the versions it spoke before
+  (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07). Both `/mcp`
+  and the stdio command (`dingen-mcp`) serve both eras.
+- MCP: a new tool `reopen_project`, and annotations on every tool: the
+  reading tools carry `readOnlyHint`, the deleting ones (and
+  `convert_task_to_project`, which deletes the task) `destructiveHint`, so
+  a client can ask before it acts.
 - `spec/entities.md` §12: capturing a task from outside the app's window
   (sharing to Dingen on Android, the drawer on Linux, the field in the
   Omarchy plugin) is an optional platform function. It makes one task in
@@ -30,53 +81,73 @@
   picks (today, this evening, anytime, someday, a date) and optional notes,
   with the rules of a new task in the app. It is no part of the feature
   set.
-- The server no longer grows in memory with every query: it reuses prepared
-  statements (the 500 most recently used per connection). Since
-  better-sqlite3 13 a statement is freed only after control returns to the
-  event loop (WiseLibs/better-sqlite3#1535), and drizzle prepares a new one
-  per query, so a push of 1000 changes held on to about 22 MB outside the JS
-  heap.
-- Connect Claude by signing in: in claude.ai and the Claude apps you add
-  Dingen as a custom connector with its `/mcp` address, sign in to Dingen,
-  choose what Claude may reach and allow it. No token to copy. Dingen is its
-  own OAuth 2.1 server (PKCE, client ID metadata documents and dynamic
-  registration, refresh tokens that rotate); every connection becomes an
-  agent in Settings > Agents, marked "connected by signing in", where you
-  change its access or disconnect it. Needs `DINGEN_PUBLIC_URL` with `https`
-  and, for claude.ai, a server reachable from the internet; not through Home
-  Assistant ingress or under a path prefix. Agent tokens work as before.
-  `spec/mcp-oauth.md` has the details.
-- The version rules are checked by CI: a bugfix release may not change
-  `spec/` (except commits marked `Spec-Correction:`) and its changelog has
-  only `### Fixed`; a new minor starts at `.0` and raises the conformance
-  set; `spec/conformance/manifest.json` names its `featureSet`, which must
-  match the version. See "What CI checks" in `CONTRIBUTING.md`.
-- Image tags: only a final release becomes `:latest` (and `X.Y`). `:rc` is
-  the newest release candidate or final release, whichever came last.
-  Production is rolled out for a candidate only while the repository
-  variable `PROD_FOLLOWS_RC` is `true`.
 - The version rules from 1.0.0 on are written down: `<major>.<minor>` is the
   feature set and is the same for the server and every app, the last number
   counts bugfix releases per product, and a bugfix release holds fixes only.
   See "Versioning" in `CONTRIBUTING.md`; `ROADMAP.md` and `spec/README.md`
   point to it. The shared Rust core `dingen-core` follows the same feature
   set, with tags `core-v<major>.<minor>.<bugfix>`.
-- `spec/entities.md` §11: the sound when you check something off does not
-  play when a task is completed from a reminder notification.
+- CI checks those rules: a bugfix release may not change `spec/` (except
+  commits marked `Spec-Correction:`) and its changelog has only
+  `### Fixed`; a new minor starts at `.0` and raises the conformance set;
+  `spec/conformance/manifest.json` names its `featureSet`, which must match
+  the version. See "What CI checks" in `CONTRIBUTING.md`.
+- The migration tests now hold a database of every release before 1.0:
+  test databases of 1.0.0-beta.2 to beta.5 were added, each made by that
+  release's own code, with a morning task, a calendar in an area and
+  invitations besides the earlier data.
 - `RC.md` lists what is still to be checked by hand, what is known to be
-  wrong and which documentation is out of date before 1.0.0-rc.1.
-- A soft sound when you check something off: one gentle strike of a small
-  singing bowl when you complete a task or a project in the web app. Not
-  when you reopen, cancel or delete, not for checklist items and not for
-  changes that come in from another device or an agent. Settings > General
-  has "Sound when you check something off", with a button to hear it; it is
-  on by default and kept per device. The sound is made by a script in this
-  repository (`scripts/sounds/make.mjs`), not taken from anywhere; it is
-  part of the app, so it works offline and nothing is fetched from outside.
-  `spec/entities.md` §11 has the rules for the other apps, which follow.
+  wrong and which documentation is out of date before 1.0.0. It goes away
+  when 1.0.0 is out.
+
+### Changed
+
+- Larger text on phones: on a touch screen up to 720px wide the web app's
+  base size is 17px instead of 15px, and every size grows with it. Text
+  also follows the browser's own text-size setting now (the base was a
+  fixed 15px).
 - Settings > General: the Reminders setting stood in one cramped row, with
   its switch, its explanation and its button squeezed next to each other.
-  They now stand one under the other, like the new sound setting.
+  They now stand one under the other, like the sound setting.
+- Image tags: only a final release becomes `:latest` (and `X.Y`). `:rc` is
+  the newest release candidate or final release, whichever came last.
+  Production is rolled out for a candidate only while the repository
+  variable `PROD_FOLLOWS_RC` is `true`.
+- MCP tools, tidied before they become a promise at 1.0: `list_tasks` takes
+  `assignedTo` and `maxDuration`, camelCase like every other parameter
+  (`assigned_to` and `max_duration` still work in 1.x). The descriptions
+  say that the task tools take an id and no title and what `list_tasks`
+  does without `list`, and `update_project` no longer offers `inbox` for a
+  project.
+- MCP: the server moved from `@modelcontextprotocol/sdk` 1.x and
+  `@hono/mcp` to `@modelcontextprotocol/server` 2.x. `/mcp` stays stateless
+  and takes agent tokens and OAuth tokens; GET and DELETE on it answer 405,
+  as there are no sessions. `tools/list` describes the tools' input in JSON
+  Schema 2020-12 instead of draft-07.
+- MCP: a request in a version the server does not speak still gets 400 and
+  one line in the log, now with the 2026-07-28 error "Unsupported protocol
+  version: <version>" when the client sent its version in the request.
+- Calendar appointments stay in the server's time zone (`DINGEN_TIMEZONE`)
+  for 1.0, on every device; the README says so under Known limitations
+  and `spec/api.md` §8.3 tells clients not to convert them.
+
+### Removed
+
+- MCP tools: `evening` and `time` on `create_task` and `update_task`, and the
+  dayparts `morning` and `afternoon`, as announced in 1.0.0-beta.5. Use
+  `daypart: "evening"` for the evening and `reminder` for an exact time. A
+  call that still sends one of them is now refused with an error instead
+  of being converted or ignored; `create_task` and `update_task` refuse any
+  field they do not know. The Dingen plugin's skill says so.
+
+### Fixed
+
+- The server no longer grows in memory with every query: it reuses prepared
+  statements (the 500 most recently used per connection). Since
+  better-sqlite3 13 a statement is freed only after control returns to the
+  event loop (WiseLibs/better-sqlite3#1535), and drizzle prepares a new one
+  per query, so a push of 1000 changes held on to about 22 MB outside the JS
+  heap.
 - The limits of signing in, two-step codes and "Forgot password?" now forget
   what they remember by themselves, as the limit of invitation requests
   already did. Before, a client address, an email address or an account
@@ -89,38 +160,9 @@
   - two-step codes: the count of wrong codes for an account at most 16
     minutes after the first wrong code, and a sign-in that waits for its
     code at most 6 minutes.
-    The limits themselves did not change. Nothing of this is ever stored in
-    the database. `spec/protocol.md` §10.2 and §10.3 and `spec/api.md` say so.
-- MCP: the server speaks protocol 2026-07-28 as well, the revision without
-  the `initialize` handshake, next to the versions it spoke before
-  (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07). This is the
-  move from `@modelcontextprotocol/sdk` 1.x and `@hono/mcp` to
-  `@modelcontextprotocol/server` 2.x. Both `/mcp` and the stdio command
-  (`dingen-mcp`) serve both eras. `/mcp` stays stateless and takes only
-  agent tokens; GET and DELETE on it answer 405, as there are no sessions.
-  The tools and their parameters did not change; `tools/list` now describes
-  their input in JSON Schema 2020-12 instead of draft-07.
-- MCP: a request in a version the server does not speak still gets 400 and
-  one line in the log, now with the 2026-07-28 error "Unsupported protocol
-  version: <version>" when the client sent its version in the request.
-- MCP tools, tidied before they become a promise at 1.0:
-  - `list_tasks` takes `assignedTo` and `maxDuration`, camelCase like every
-    other parameter. `assigned_to` and `max_duration` still work in 1.x.
-  - New tool `reopen_project`. `complete_project` with `reopen: true` still
-    works in 1.x.
-  - Every tool carries annotations: the reading tools `readOnlyHint`, the
-    deleting ones (and `convert_task_to_project`, which deletes the task)
-    `destructiveHint`, so a client can ask before it acts.
-  - Descriptions: the task tools say they take an id and no title,
-    `list_tasks` says what it does without `list`, and `update_project` no
-    longer offers `inbox` for a project.
-- MCP tools: `evening` and `time` on `create_task` and `update_task`, and the
-  dayparts `morning` and `afternoon`, are gone, as announced in 1.0.0-beta.5.
-  Use `daypart: "evening"` for the evening and `reminder` for an exact time.
-  A call that still sends one of them is now refused with an error instead
-  of being converted or ignored; `create_task` and `update_task` refuse any
-  field they do not know. The Dingen plugin's skill says so. Callers of your
-  own that use them (skills, scripts) need the same change.
+
+  The limits themselves did not change. Nothing of this is ever stored in
+  the database. `spec/protocol.md` §10.2 and §10.3 and `spec/api.md` say so.
 
 ## 1.0.0-beta.5
 

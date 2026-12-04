@@ -11,10 +11,11 @@ built-in MCP server.
   <img src=".github/screenshots/today-light.webp" alt="Today in Dingen: the tasks for the day, with the sidebar of lists, areas and projects" width="1100">
 </picture>
 
-> **Status: beta (1.0.0-beta.5).** Dingen is used daily by its author and is
-> feature complete for self-hosting. From this beta on the sync protocol stays
-> compatible until 2.0 (see [Compatibility](#compatibility)); the MCP tools may
-> still change until 1.0. Back up your data volume and please
+> **Status: release candidate (1.0.0-rc.1).** Dingen is used daily by its
+> author and is feature complete for self-hosting. The sync protocol stays
+> compatible until 2.0 (see [Compatibility](#compatibility)), and the MCP
+> tools are in the shape they are meant to keep in 1.x. Back up your data
+> volume and please
 > [report what you run into](https://github.com/KleijnICT/dingen-app/issues).
 
 ## Features
@@ -259,8 +260,8 @@ Database migration 0008 → 0009 (0009_example) failed: …
 The database was restored to /data/backups/dingen-pre-update-2026-11-13T080000Z-0008.db; it is as it was before this update. Start the previous version of Dingen and report the problem.
 ```
 
-Go back to the previous image tag (for example `ghcr.io/kleijnict/dingen:1.0.0-alpha.9`
-instead of `latest`) and start again; your data is as it was before the update.
+Go back to the previous image tag (for example `ghcr.io/kleijnict/dingen:1.0.0-beta.5`
+instead of `rc`) and start again; your data is as it was before the update.
 
 ## Backups
 
@@ -566,10 +567,13 @@ An example file is in [examples/import-example.csv](examples/import-example.csv)
 
 ## Known limitations
 
-- Web only (installable as a PWA); native apps are in development (see the
-  [roadmap](ROADMAP.md)).
+- Native apps for [Linux](https://github.com/KleijnICT/dingen-app-linux) and
+  [Android](https://github.com/KleijnICT/dingen-app-android) are release
+  candidates as well; the Apple apps and others are in development (see the
+  [roadmap](ROADMAP.md)). Everywhere else Dingen is the web app (installable
+  as a PWA).
 - No sharing of areas and projects with other people yet; that comes after
-  the beta.
+  1.0.
 - Calendars are read-only ICS feeds; no CalDAV.
 - Calendar appointments are shown in the server's time zone
   (`DINGEN_TIMEZONE`), on every device: a phone or laptop in another time
@@ -695,12 +699,15 @@ A task has `daypart` (`evening` or null; only with a date; a `morning` or
   1.0.0-alpha.9 and earlier) get `426 client_outdated` and must update; the
   web app does that by itself on its next reload. The MCP server over `/mcp`
   runs in Dingen itself and is always current.
-- **MCP tools.** The tools may still change until 1.0. The MCP server info
-  reports the Dingen version with the protocol, for example
-  `1.0.0-beta.1+protocol.4`.
+- **MCP tools.** The tools were reviewed for 1.0 and are meant to stay as
+  they are in 1.x; until 1.0.0 they change only if the release candidate
+  shows a problem. The names they replaced (`assigned_to`, `max_duration`,
+  `complete_project` with `reopen`) keep working in 1.x.
+  The MCP server info reports the Dingen version with the protocol, for
+  example `1.0.0-rc.1+protocol.4`.
 - **Database.** Every release migrates databases from every earlier release,
   from 1.0.0-alpha.1 on, with a backup first (see [Updating](#updating)). CI
-  migrates a test database of each alpha and of 1.0.0-beta.1 to the latest
+  migrates a test database of each alpha and each beta to the latest
   version and checks the data.
 - **Export files.** Every earlier export format imports; parts that no longer
   exist (the step-by-step reviews of before 1.0.0-alpha.8) are left out.
