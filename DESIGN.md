@@ -108,6 +108,10 @@ Shadows are heavier in dark, where a light shadow would disappear.
 panels, drawers and sheets; `--ease` for things coming in, `--ease-in` for
 things going out. Every animation has a `prefers-reduced-motion` fallback.
 
+Sound: the app's only own sound is a soft one when something is checked off.
+When it plays, when not, and how it follows the device are in
+[spec/entities.md](spec/entities.md) §11.
+
 ### Controls and panes
 
 | Token                                                   | Value           | Use                                       |

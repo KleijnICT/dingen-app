@@ -209,6 +209,18 @@ dingen.example.com {
 }
 ```
 
+The proxy must also set `X-Forwarded-For` to the visitor's address: the
+limits on signing in, "Forgot password?" and invitation requests count per
+client address, and Dingen takes the first value of that header. Without it
+every visitor counts as the same address, so all visitors share one count
+and reach the limits together. Caddy and Traefik set it by default. With nginx, set it to the visitor's address
+instead of adding to what the visitor sent, so nobody can pick their own:
+
+```
+proxy_set_header X-Forwarded-For   $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
 For connecting Claude by signing in (OAuth), the proxy must pass
 `/.well-known/*`, `/oauth/*`, `/connect` and `/mcp` to Dingen unchanged, on
 the root of the host: Dingen under a path such as `example.com/dingen/`
@@ -326,7 +338,7 @@ they had not sent yet are kept and sent again.
 You can also export from the app: **Settings → Data → Export all data** downloads
 one JSON file with your areas, projects, tasks, tags and checklists (no tokens or
 sessions). **Import** reads such a file into any Dingen account, also on another
-server, which is the way to move between self-hosted and hosted. Items are matched
+server, which is the way to move from one Dingen server to another. Items are matched
 by id and merged, the most recent change per field wins, so importing the same
 file twice changes nothing. The same is available over the API:
 `GET /api/export` and `POST /api/import?mode=merge|reject` (`reject` refuses when
@@ -346,7 +358,9 @@ else to your personal space; files of version 1 (no spaces) are placed that
 way too. Tasks in files of version 1 and 2 have `evening` and `time` instead of
 a daypart; they are converted as on the update to dayparts (`evening` or a time from
 18:00 becomes the evening daypart, and a time a reminder at that time when
-the task had none). Tags with the same name in one space become one tag. The answer is
+the task had none). A `morning` or `afternoon` daypart in a file (written
+before 1.0.0-beta.5) is kept as it is but reads as no daypart, as everywhere
+in Dingen. Tags with the same name in one space become one tag. The answer is
 `{ mode, counts: { <type>: { created, updated, unchanged, skipped } }, total, seq }`.
 
 ## Connecting Claude (MCP)
@@ -567,6 +581,11 @@ An example file is in [examples/import-example.csv](examples/import-example.csv)
 
 ## Known limitations
 
+- Browsers: Dingen is used daily in Chromium-based browsers (Brave, Chrome)
+  on desktop and Android, and the automated browser checks run in Chromium.
+  Other current browsers should work. Safari on a Mac, an iPhone or an iPad
+  has not been tried by hand yet; on an iPhone or iPad add Dingen to the
+  home screen first for reminders (see [Reminders](#reminders-web-push)).
 - Native apps for [Linux](https://github.com/KleijnICT/dingen-app-linux) and
   [Android](https://github.com/KleijnICT/dingen-app-android) are release
   candidates as well; the Apple apps and others are in development (see the
