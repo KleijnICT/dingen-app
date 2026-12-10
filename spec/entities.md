@@ -270,6 +270,18 @@ The next instance is not made by the server. The client that completes,
 cancels or deletes the open instance creates the next one in the same batch
 of changes; 9.1 to 9.3 say exactly what it writes.
 
+**Changing an open instance changes the series.** When the user changes an
+open instance's title, notes, tags, place (`projectId`, `headingId`,
+`areaId`), daypart, duration or reminder, the client writes the same fields
+to its template in the same batch (and mirrors its checklist), so every
+later instance follows. Moving
+the open instance to another project, area or heading therefore moves the
+whole series, and moving it out of every place (to the Inbox, or to no
+project and no area) takes the template out as well; the template's `when`,
+`order` and `deadline` are never written this way. A completed or canceled
+instance is history: changing or moving it never touches the template.
+`conformance/actions.json` pins this ("move a repeating task: …").
+
 The rule:
 
 | Field          | Type                             | Meaning                                                                                                                |

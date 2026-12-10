@@ -1,6 +1,6 @@
 {
   "suite": "review",
-  "version": 5,
+  "version": 6,
   "description": "The review: which projects and areas are due, in which order, what comes next.",
   "cases": [
     {
