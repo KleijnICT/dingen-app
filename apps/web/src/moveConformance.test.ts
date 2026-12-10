@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe('moving, as the conformance set says', () => {
   it('has the cases of a repeating series', () => {
-    expect(cases.filter((c) => c.name.startsWith('move a repeating task:')).length).toBe(6)
+    expect(cases.filter((c) => c.name.startsWith('move a repeating task:')).length).toBe(10)
   })
 
   for (const c of cases) {

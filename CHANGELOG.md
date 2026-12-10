@@ -12,6 +12,15 @@
   did this; the conformance set is version 6, with six new cases in
   `actions.json` ("move a repeating task: …"). The feature set stays 1.0.
 
+### Fixed
+
+- Moving the open instance of a repeating task to the Inbox, Anytime or
+  Someday no longer takes the evening away from the whole series. The
+  instance itself loses its daypart and reminder (it has no date), but the
+  repeating task keeps them, so the next instance with a date is planned
+  for the evening again, as `spec/entities.md` §9 now says. The
+  conformance set is version 7, with four new cases in `actions.json`.
+
 ## 1.0.0-rc.1
 
 The release candidate for 1.0.0: connecting Claude by signing in, signing

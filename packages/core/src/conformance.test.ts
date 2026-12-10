@@ -55,7 +55,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 6
+const CONFORMANCE_VERSION = 7
 
 /**
  * The feature set (`<major>.<minor>` of the product version) this set describes. A new minor
@@ -2011,6 +2011,47 @@ suite(
     moveSeries('a completed instance to another project: the template stays', T(12), {
       kind: 'project',
       projectId: id('project', 2),
+    })
+
+    // Without a date the instance has no evening and no reminder, but its series keeps them.
+    const evenings = world({
+      projects: [project(1)],
+      tasks: [
+        task(10, {
+          projectId: P1,
+          when: { kind: 'anytime' },
+          daypart: 'evening',
+          reminder: { daysBefore: 0, time: '20:00' },
+          repeat: rule(),
+        }),
+        task(11, {
+          projectId: P1,
+          when: on(TODAY),
+          daypart: 'evening',
+          reminder: { daysBefore: 0, time: '20:00' },
+          templateId: T(10),
+          order: 'a5',
+        }),
+      ],
+    })
+    const moveEvening = (name: string, target: actions.MoveTarget) =>
+      run(`move a repeating task: ${name}`, evenings, { kind: 'moveTask', taskId: T(11), target })
+    moveEvening('an evening instance to Someday: the template keeps its evening', {
+      kind: 'when',
+      when: { kind: 'someday' },
+    })
+    moveEvening('an evening instance to Anytime: the template keeps its evening', {
+      kind: 'when',
+      when: { kind: 'anytime' },
+    })
+    moveEvening('an evening instance to the Inbox: the template keeps its evening, not its place', {
+      kind: 'when',
+      when: { kind: 'inbox' },
+    })
+    moveEvening('an evening instance to the day: the template follows', {
+      kind: 'when',
+      when: on(TODAY),
+      daypart: null,
     })
 
     // Repeat rules
