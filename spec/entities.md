@@ -278,7 +278,11 @@ later instance follows. Moving
 the open instance to another project, area or heading therefore moves the
 whole series, and moving it out of every place (to the Inbox, or to no
 project and no area) takes the template out as well; the template's `when`,
-`order` and `deadline` are never written this way. A completed or canceled
+`order` and `deadline` are never written this way. Moving the open
+instance to the Inbox, Anytime or Someday clears its own daypart and
+reminder (without a date it has neither), but not the template's: the
+series keeps its evening and its reminder, and the next instance with a
+date starts with them. A completed or canceled
 instance is history: changing or moving it never touches the template.
 `conformance/actions.json` pins this ("move a repeating task: …").
 

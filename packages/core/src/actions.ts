@@ -130,7 +130,15 @@ export function commitTask(
   w.mutate('task', task.id, { ...fields, ...clearedSchedule(task, fields) })
   const template = task.templateId ? ws.templateById.get(task.templateId) : undefined
   if (!template || task.status !== 'open') return
-  const mirrored = Object.fromEntries(Object.entries(fields).filter(([k]) => MIRRORED.has(k)))
+  // A `when` without a date clears the instance's daypart and reminder (there is no day for
+  // them), but the series keeps its own: later instances that do get a date start with them.
+  const whenKind = (fields.when as When | undefined)?.kind
+  const keepsSchedule = whenKind !== undefined && whenKind !== 'date'
+  const mirrored = Object.fromEntries(
+    Object.entries(fields).filter(
+      ([k]) => MIRRORED.has(k) && !(keepsSchedule && (k === 'daypart' || k === 'reminder')),
+    ),
+  )
   if (Object.keys(mirrored).length > 0) w.mutate('task', template.id, mirrored)
 }
 
