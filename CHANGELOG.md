@@ -14,6 +14,12 @@
 
 ### Fixed
 
+- Long checklist items run onto more lines inside the task panel instead of
+  being cut off at its right edge, also while you edit one and in the field
+  for a new item, and at phone width. Long words and addresses break where
+  they must, in checklist items, the task's title and its notes, so nothing
+  makes the panel scroll sideways. A line break pasted into an item becomes
+  a space, as in the title.
 - Moving the open instance of a repeating task to the Inbox, Anytime or
   Someday no longer takes the evening away from the whole series. The
   instance itself loses its daypart and reminder (it has no date), but the
