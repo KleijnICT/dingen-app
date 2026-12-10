@@ -2,7 +2,14 @@ import { type ChecklistItem, newChecklistItem, orderBetween, type Task } from '@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Plus } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { DragData } from '../dnd.js'
 import { useT } from '../i18n/index.js'
 import { useEngine, useWorkspace } from '../store/context.js'
@@ -24,7 +31,8 @@ export function Checklist({ task }: Props) {
   const items = ws.checklistByTask.get(task.id) ?? []
   const [focusId, setFocusId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
-  const newRef = useRef<HTMLInputElement>(null)
+  const newRef = useRef<HTMLTextAreaElement>(null)
+  useAutoGrow(newRef, draft)
 
   function append(title: string) {
     const clean = title.trim()
@@ -39,7 +47,7 @@ export function Checklist({ task }: Props) {
     setDraft('')
   }
 
-  function onNewKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+  function onNewKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter') {
       e.preventDefault()
       e.stopPropagation()
@@ -116,13 +124,14 @@ export function Checklist({ task }: Props) {
       )}
       <div className="checklist-new">
         <Plus size={14} className="checklist-new-icon" aria-hidden="true" />
-        <input
+        <textarea
           ref={newRef}
           className="checklist-input"
+          rows={1}
           value={draft}
           placeholder={t('checklist.add')}
           aria-label={t('checklist.add')}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setDraft(oneLine(e.target.value))}
           onKeyDown={onNewKeyDown}
           onBlur={() => append(draft)}
         />
@@ -159,7 +168,8 @@ function ChecklistRow({
   const t = useT()
   const [draft, setDraft] = useState(item.title)
   const [editing, setEditing] = useState(false)
-  const ref = useRef<HTMLInputElement>(null)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useAutoGrow(ref, draft)
   const data: DragData = { type: 'checklistItem', item, task, siblings }
   const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id: `check:${item.id}`,
@@ -182,7 +192,7 @@ function ChecklistRow({
     if (draft !== item.title) onRename(draft)
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter') {
       e.preventDefault()
       e.stopPropagation()
@@ -215,14 +225,15 @@ function ChecklistRow({
       >
         {item.done && <CheckIcon size={10} />}
       </button>
-      <input
+      <textarea
         ref={ref}
         className="checklist-input"
+        rows={1}
         value={draft}
         placeholder={t('checklist.item')}
         aria-label={t('checklist.item')}
         onFocus={() => setEditing(true)}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => setDraft(oneLine(e.target.value))}
         onBlur={commit}
         onKeyDown={onKeyDown}
       />
@@ -237,4 +248,34 @@ function ChecklistRow({
       </button>
     </li>
   )
+}
+
+/** A checklist item is one line of text: a pasted line break becomes a space. */
+function oneLine(text: string): string {
+  return text.replace(/\s*\n\s*/g, ' ')
+}
+
+/**
+ * Grows a checklist field with its text, so a long item wraps onto more lines inside the panel
+ * instead of being cut off. Also when the panel gets narrower or wider.
+ */
+function useAutoGrow(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the height follows the text
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const grow = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    grow()
+    let width = el.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      grow()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, value])
 }
