@@ -55,7 +55,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 5
+const CONFORMANCE_VERSION = 6
 
 /**
  * The feature set (`<major>.<minor>` of the product version) this set describes. A new minor
@@ -1960,6 +1960,58 @@ suite(
     })
     move('out of every list', T(2), { kind: 'none' })
     move('out of every list when it has none', T(1), { kind: 'none' })
+
+    // Moving an instance of a repeating task moves the series (entities.md §9): the open
+    // instance's place is written to its template too; a completed instance leaves it alone.
+    const series = world({
+      areas: [area(1)],
+      projects: [project(1), project(2)],
+      headings: [heading(1, P1), heading(2, id('project', 2))],
+      tasks: [
+        task(10, { projectId: P1, headingId: H1, when: { kind: 'anytime' }, repeat: rule() }),
+        task(11, {
+          projectId: P1,
+          headingId: H1,
+          when: on(TODAY),
+          templateId: T(10),
+          order: 'a5',
+        }),
+        task(12, {
+          projectId: P1,
+          headingId: H1,
+          when: on('2026-03-09'),
+          templateId: T(10),
+          status: 'completed',
+          completedAt: '2026-03-09T18:00:00.000Z',
+        }),
+      ],
+    })
+    const moveSeries = (name: string, taskId: string, target: actions.MoveTarget) =>
+      run(`move a repeating task: ${name}`, series, { kind: 'moveTask', taskId, target })
+    moveSeries('the open instance to another project, and the template with it', T(11), {
+      kind: 'project',
+      projectId: id('project', 2),
+    })
+    moveSeries('the open instance to an area, and the template with it', T(11), {
+      kind: 'area',
+      areaId: A1,
+    })
+    moveSeries('the open instance under a heading, and the template with it', T(11), {
+      kind: 'project',
+      projectId: id('project', 2),
+      headingId: id('heading', 2),
+    })
+    moveSeries('the open instance out of every list, and the template with it', T(11), {
+      kind: 'none',
+    })
+    moveSeries('the open instance back to the Inbox: the template loses its place too', T(11), {
+      kind: 'when',
+      when: { kind: 'inbox' },
+    })
+    moveSeries('a completed instance to another project: the template stays', T(12), {
+      kind: 'project',
+      projectId: id('project', 2),
+    })
 
     // Repeat rules
     const plain = world({

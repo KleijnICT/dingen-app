@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Specification: `spec/entities.md` §9 says in so many words that moving
+  the open instance of a repeating task to another project, area or heading
+  moves the whole series (its template gets the same place), that moving it
+  to the Inbox or out of every place takes the template out too, and that
+  moving a completed instance leaves the template alone. Clients already
+  did this; the conformance set is version 6, with six new cases in
+  `actions.json` ("move a repeating task: …"). The feature set stays 1.0.
+
 ## 1.0.0-rc.1
 
 The release candidate for 1.0.0: connecting Claude by signing in, signing
