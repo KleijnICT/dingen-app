@@ -17,6 +17,11 @@ import { completionSoundOn } from './prefs.js'
 export const SOUND_GAP_MS = 150
 /** After this long without a sound the audio output is released until the next one. */
 export const SOUND_IDLE_MS = 3000
+/**
+ * A ticked checklist item plays the same sound two semitones higher (2^(2/12) ≈ 1.122), so it
+ * is also about 11% shorter. The spec fixes the number, so every client sounds the same.
+ */
+export const CHECKLIST_PLAYBACK_RATE = 1.122
 
 type Context = Pick<
   AudioContext,
@@ -36,7 +41,8 @@ export interface Sound {
   load: () => void
   /** Makes the context and decodes the file; call from a click or key press. */
   warm: () => void
-  play: () => void
+  /** `rate` is the playback rate: 1 as recorded, higher is higher and shorter. */
+  play: (rate?: number) => void
 }
 
 export function createSound(deps: SoundDeps): Sound {
@@ -89,7 +95,7 @@ export function createSound(deps: SoundDeps): Sound {
   return {
     load: () => void fetched(),
     warm: () => void ready(),
-    play() {
+    play(rate = 1) {
       const now = deps.now()
       if (now - lastPlayed < SOUND_GAP_MS) return
       lastPlayed = now
@@ -98,6 +104,7 @@ export function createSound(deps: SoundDeps): Sound {
         try {
           const source = context.createBufferSource()
           source.buffer = decoded
+          source.playbackRate.value = rate
           source.connect(context.destination)
           source.start()
         } catch {
@@ -128,6 +135,11 @@ function sound(): Sound {
 /** The sound for a task or project the user just completed here, when the setting is on. */
 export function playCompletionSound(): void {
   if (completionSoundOn()) sound().play()
+}
+
+/** The sound for a checklist item the user just ticked here: higher, when the setting is on. */
+export function playChecklistSound(): void {
+  if (completionSoundOn()) sound().play(CHECKLIST_PLAYBACK_RATE)
 }
 
 /** The button in Settings: plays whatever the setting says. */

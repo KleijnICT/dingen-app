@@ -1,4 +1,4 @@
-import { type Snapshot, type Task, views, type Writer } from '@dingen/core'
+import { type ChecklistItem, type Snapshot, type Task, views, type Writer } from '@dingen/core'
 import { useEffect, useRef, useState } from 'react'
 
 export {
@@ -29,7 +29,7 @@ import {
   toggleTask as toggleTaskFields,
 } from '@dingen/core'
 import { navigate, projectPath } from './router.js'
-import { playCompletionSound } from './sound.js'
+import { playChecklistSound, playCompletionSound } from './sound.js'
 
 export { whenFields } from './dayparts.js'
 
@@ -47,6 +47,15 @@ export function toggleTask(engine: Writer, ws: Snapshot, task: Task): void {
 export function toggleProject(engine: Writer, project: Project): void {
   if (project.status === 'open') playCompletionSound()
   toggleProjectFields(engine, project)
+}
+
+/**
+ * Ticks or unticks a checklist item, with the higher sound when it is ticked (spec/entities.md
+ * §11). The checkbox in the task panel goes through here, so items ticked by sync never sound.
+ */
+export function toggleChecklistItem(engine: Writer, item: ChecklistItem): void {
+  if (!item.done) playChecklistSound()
+  engine.mutate('checklistItem', item.id, { done: !item.done })
 }
 
 /** Turns `task` into a project (see `convertTaskToProject`) and opens the project's page. */

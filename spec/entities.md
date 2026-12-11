@@ -505,16 +505,22 @@ keyboard shortcut. The rules, the same in every client:
 - It plays at the moment of the action, together with the visual change. A
   selection completed in one go plays it once, not once per task.
 - It does not play when a task or project is reopened, canceled or deleted,
-  when a checklist item is ticked, or for a change that arrives by sync or
-  was made by an agent or through the API: only the user's own completing,
-  on this device.
+  or for a change that arrives by sync or was made by an agent or through
+  the API: only the user's own completing, on this device.
+- Ticking a checklist item (open to done, by the user, on this device) plays
+  the same sound at the same level, but higher: at a playback rate of
+  **1.122** (two semitones up, so it is also about 11% shorter). Every
+  client uses exactly this rate, so they all sound the same. Unticking an
+  item plays nothing, nor does an item ticked by sync, an agent or the API.
+  It follows the same setting and the same rule for a burst as completing.
 - It does not play when a task is completed from a reminder notification
   (an action button in the notification, outside the app's window).
 - The sound is the file `assets/sounds/complete.wav` of the Dingen
   repository (mono, 44.1 kHz, 16 bit, 0.9 s, peak -12 dBFS; made by
   `scripts/sounds/make.mjs`, see `assets/sounds/README.md`). Every client
   ships that file, converted to another container where the platform needs
-  it, and plays it as it is: no extra gain, no change of pitch.
+  it, and plays it as it is: no extra gain, and no change of pitch except
+  the higher rate for a checklist item above.
 - A setting "Sound when you check something off" switches it on or off, with
   a button next to it that plays the sound once whatever the setting says.
   The setting is **on** by default and is kept per device: it is not synced

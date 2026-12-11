@@ -3,20 +3,29 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { newProject, newTask, type Snapshot, type Writer } from '@dingen/core'
+import { newChecklistItem, newProject, newTask, type Snapshot, type Writer } from '@dingen/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { completionSoundOn, setCompletionSound } from './prefs.js'
-import { createSound, SOUND_GAP_MS, SOUND_IDLE_MS, type SoundDeps } from './sound.js'
+import {
+  CHECKLIST_PLAYBACK_RATE,
+  createSound,
+  SOUND_GAP_MS,
+  SOUND_IDLE_MS,
+  type SoundDeps,
+} from './sound.js'
 
-const played = vi.hoisted(() => ({ count: 0 }))
+const played = vi.hoisted(() => ({ count: 0, checklist: 0 }))
 vi.mock('./sound.js', async (original) => ({
   ...(await original<typeof import('./sound.js')>()),
   playCompletionSound: () => {
     played.count++
   },
+  playChecklistSound: () => {
+    played.checklist++
+  },
 }))
 
-const { toggleProject, toggleTask } = await import('./taskActions.js')
+const { toggleChecklistItem, toggleProject, toggleTask } = await import('./taskActions.js')
 
 /** Lets the promises of a `play` run to their end. */
 const settle = async () => {
@@ -25,6 +34,7 @@ const settle = async () => {
 
 function setup(over: Partial<SoundDeps> = {}) {
   const started: unknown[] = []
+  const rates: number[] = []
   const context = {
     state: 'running' as AudioContextState,
     destination: {} as AudioDestinationNode,
@@ -36,8 +46,16 @@ function setup(over: Partial<SoundDeps> = {}) {
     }),
     decodeAudioData: vi.fn(async (data: ArrayBuffer) => ({ decoded: data.byteLength })),
     createBufferSource: vi.fn(() => {
-      const source = { buffer: null as unknown, connect: vi.fn(), start: vi.fn() }
-      source.start.mockImplementation(() => started.push(source.buffer))
+      const source = {
+        buffer: null as unknown,
+        playbackRate: { value: 1 },
+        connect: vi.fn(),
+        start: vi.fn(),
+      }
+      source.start.mockImplementation(() => {
+        started.push(source.buffer)
+        rates.push(source.playbackRate.value)
+      })
       return source
     }),
   }
@@ -54,6 +72,7 @@ function setup(over: Partial<SoundDeps> = {}) {
     deps,
     context,
     started,
+    rates,
     wait: (ms: number) => {
       now += ms
     },
@@ -92,6 +111,26 @@ describe('createSound', () => {
     sound.play()
     await settle()
     expect(started).toHaveLength(2)
+  })
+
+  it('plays as recorded by default, and a checklist item two semitones higher', async () => {
+    expect(CHECKLIST_PLAYBACK_RATE).toBe(1.122) // spec/entities.md §11
+    expect(CHECKLIST_PLAYBACK_RATE).toBeCloseTo(2 ** (2 / 12), 3)
+    const { sound, rates, wait } = setup()
+    sound.play()
+    await settle()
+    wait(SOUND_GAP_MS)
+    sound.play(CHECKLIST_PLAYBACK_RATE)
+    await settle()
+    expect(rates).toEqual([1, 1.122])
+  })
+
+  it('counts a checklist sound in the same gap as a completion sound', async () => {
+    const { sound, started } = setup()
+    sound.play(CHECKLIST_PLAYBACK_RATE)
+    sound.play()
+    await settle()
+    expect(started).toHaveLength(1)
   })
 
   it('wakes a suspended context inside the call, and lets it rest after the sound', async () => {
@@ -176,6 +215,7 @@ describe('when it sounds', () => {
     ({ tasks, today: '2026-12-02' }) as unknown as Snapshot
   beforeEach(() => {
     played.count = 0
+    played.checklist = 0
   })
 
   it('sounds when a task is completed, not when it is reopened', () => {
@@ -195,6 +235,20 @@ describe('when it sounds', () => {
     expect(played.count).toBe(1)
     toggleProject(writer(), newProject({ title: 'Done', status: 'completed' }))
     expect(played.count).toBe(1)
+  })
+
+  it('sounds higher when a checklist item is ticked, not when it is unticked', () => {
+    const w = writer()
+    const open = newChecklistItem({ title: 'Item', taskId: 'T1', order: 'a' })
+    toggleChecklistItem(w, open)
+    expect(played.checklist).toBe(1)
+    expect(played.count).toBe(0)
+    expect(w.mutate).toHaveBeenCalledWith('checklistItem', open.id, { done: true })
+
+    const done = { ...open, done: true }
+    toggleChecklistItem(w, done)
+    expect(played.checklist).toBe(1)
+    expect(w.mutate).toHaveBeenLastCalledWith('checklistItem', open.id, { done: false })
   })
 })
 
