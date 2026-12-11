@@ -13,7 +13,7 @@ import {
 import type { DragData } from '../dnd.js'
 import { useT } from '../i18n/index.js'
 import { useEngine, useWorkspace } from '../store/context.js'
-import { mirrorChecklist } from '../taskActions.js'
+import { mirrorChecklist, toggleChecklistItem } from '../taskActions.js'
 import { CheckIcon } from './Icons.js'
 
 interface Props {
@@ -85,10 +85,6 @@ export function Checklist({ task }: Props) {
     )
   }
 
-  function toggle(item: ChecklistItem) {
-    engine.mutate('checklistItem', item.id, { done: !item.done })
-  }
-
   function remove(item: ChecklistItem, focusPrevious = false) {
     const index = items.indexOf(item)
     engine.mutate('checklistItem', item.id, { deleted: true })
@@ -113,7 +109,7 @@ export function Checklist({ task }: Props) {
               siblings={items}
               focused={focusId === item.id}
               onFocused={() => setFocusId(null)}
-              onToggle={() => toggle(item)}
+              onToggle={() => toggleChecklistItem(engine, item)}
               onRename={(title) => rename(item, title)}
               onEnter={() => (item === items.at(-1) ? newRef.current?.focus() : add(item))}
               onBackspaceEmpty={() => remove(item, true)}

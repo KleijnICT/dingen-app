@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Ticking a checklist item plays the sound for checking something off, at
+  the same level but two semitones higher (playback rate 1.122, so it is a
+  little shorter too). Only when you tick it yourself on this device and the
+  sound is on in Settings; unticking and items ticked by sync stay silent.
+  `spec/entities.md` §11 fixes the rate so every client sounds the same.
+
 ### Changed
 
 - Specification: `spec/entities.md` §9 says in so many words that moving
