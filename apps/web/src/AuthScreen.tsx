@@ -9,6 +9,7 @@ import {
   type LoginResult,
   type User,
 } from './api.js'
+import { AppMark } from './components/AppMark.js'
 import { getLocale, useT } from './i18n/index.js'
 import { inviteFromSearch, withoutInvite } from './invite.js'
 import {
@@ -250,9 +251,12 @@ export function AuthScreen({ status, onSignedIn }: Props) {
     mode === 'login' || mode === 'register' || (mode === 'reset' && resetState !== 'invalid')
 
   return (
-    <main className="shell">
+    <main className="shell auth-shell">
       <form className="card" onSubmit={submit}>
-        <h1>{APP_NAME}</h1>
+        <h1 className="auth-title">
+          <AppMark size={32} />
+          {APP_NAME}
+        </h1>
         <p className="muted">{intro}</p>
         {showEmail && (
           <label>

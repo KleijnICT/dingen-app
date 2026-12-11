@@ -57,6 +57,14 @@ root.
 | `--inbox`, `--today`, `--upcoming`, `--someday`, `--logbook`, `--review`, `--evening` | The lists' own colours, for their icons                          |
 | `--area-*`                                                                            | The nine colours a user can give an area                         |
 
+The sign-in screens (sign in, register, forgot password, the question to
+connect an app) are the one exception: under `.auth-shell` the same tokens
+take the website's colours (cream, paper, pine and sage, with a pine dark
+theme), so the step from dingen.app to the app looks like one place. The app
+itself keeps the colours above. `brandColors.test.ts` checks those tokens
+against WCAG AA. The app icon (`public/icon.svg`) stands next to the name
+"Dingen" there and in the sidebar's head, through the `AppMark` component.
+
 ### Space
 
 One scale: `--space-1` 4px, `--space-2` 8px, `--space-3` 12px, `--space-4`

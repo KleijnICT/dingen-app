@@ -18,6 +18,7 @@ import { appHref, areaPath, navigate, parseRoute, projectPath } from '../router.
 import { railAreaActive, railEntries } from '../sidebarFold.js'
 import { useEngine, useWorkspace } from '../store/context.js'
 import type { SyncStatus } from '../store/engine.js'
+import { AppMark } from './AppMark.js'
 import { AREA_ICON_COMPONENTS, AreaGlyph, areaColorVar } from './AreaIcons.js'
 import {
   AnytimeIcon,
@@ -159,7 +160,12 @@ function FullSidebar({ path, status, onToggleRail, onOpenSettings }: Omit<Props,
     <nav className="sidebar" aria-label={t('nav.lists')}>
       <PaneHeader
         className="sidebar-head"
-        title={t('sidebar.title')}
+        title={
+          <>
+            <AppMark size={20} />
+            {t('sidebar.title')}
+          </>
+        }
         actions={
           <>
             <SearchButton />
