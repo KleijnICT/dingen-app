@@ -45,6 +45,9 @@ function serviceWorker(): Plugin {
         'icon-512.png',
         'icon-maskable-512.png',
         'apple-touch-icon.png',
+        'badge-96.png',
+        'icon-monochrome.svg',
+        'favicon.ico',
       ]
       precache.push(...publicFiles.map((f) => `/${f}`))
       const hasher = createHash('sha256')
