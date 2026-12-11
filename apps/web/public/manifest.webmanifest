@@ -16,7 +16,12 @@
       "type": "image/png",
       "purpose": "maskable"
     },
-    { "src": "/icon-monochrome.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "monochrome" },
+    {
+      "src": "/icon-monochrome.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "monochrome"
+    },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }
