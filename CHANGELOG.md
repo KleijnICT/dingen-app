@@ -23,6 +23,11 @@
   paper and sage, for the browser tab (now also as `favicon.ico`), the
   installed web app (with a maskable and a monochrome version) and the home
   screen on iOS. Notifications get their own single-colour badge.
+- The app icon stands next to the name "Dingen" at the top of the sidebar
+  and on the sign-in screens. The sign-in screens (sign in, register,
+  forgot password, connecting an app) now have the colours of the website,
+  dingen.app: cream, paper, pine and sage, with a pine dark theme. The rest
+  of the app keeps its colours.
 
 ### Fixed
 

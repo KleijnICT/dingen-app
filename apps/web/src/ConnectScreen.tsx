@@ -1,7 +1,8 @@
-import type { AgentGrant } from '@dingen/core'
+import { type AgentGrant, APP_NAME } from '@dingen/core'
 import { useEffect, useState } from 'react'
 import { ApiError, api, errorText } from './api.js'
 import { GrantPicker } from './components/AgentSettings.js'
+import { AppMark } from './components/AppMark.js'
 import { useT } from './i18n/index.js'
 
 /** What the server tells the consent screen about a request (routes/oauth.ts). */
@@ -70,15 +71,16 @@ export function ConnectScreen({ requestId, onClose }: { requestId: string; onClo
 
   if (load.kind === 'loading')
     return (
-      <main className="shell">
+      <main className="shell auth-shell">
         <p className="muted">{t('app.loading')}</p>
       </main>
     )
 
   if (load.kind !== 'ready')
     return (
-      <main className="shell">
+      <main className="shell auth-shell">
         <div className="card connect-screen">
+          <AuthBrand />
           <h1>{t('connect.title')}</h1>
           <p className={load.kind === 'error' ? 'error' : 'muted'}>
             {load.kind === 'error' ? load.message : t('connect.gone')}
@@ -92,8 +94,9 @@ export function ConnectScreen({ requestId, onClose }: { requestId: string; onClo
 
   const { request } = load
   return (
-    <main className="shell">
+    <main className="shell auth-shell">
       <div className="card connect-screen">
+        <AuthBrand />
         <h1>{t('connect.title')}</h1>
         {/* The address is what can be trusted; the name is whatever the app claims. */}
         <p className="connect-host">
@@ -128,5 +131,15 @@ export function ConnectScreen({ requestId, onClose }: { requestId: string; onClo
         <p className="muted small">{t('connect.later')}</p>
       </div>
     </main>
+  )
+}
+
+/** The icon and the name above the question, as on the sign-in screen. */
+function AuthBrand() {
+  return (
+    <p className="auth-brand">
+      <AppMark size={24} />
+      {APP_NAME}
+    </p>
   )
 }

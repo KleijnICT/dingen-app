@@ -223,6 +223,59 @@ code {
   width: 100%;
   max-width: var(--content-max);
 }
+/* The sign-in screens (sign in, register, forgot password, the question to connect an app) wear
+   the colours of the website, dingen.app: pine, paper and sage. Only here; the app keeps its
+   own. Every text pair meets WCAG AA; brandColors.test.ts checks them. */
+.auth-shell {
+  --bg: #f7f5ed; /* the site's cream */
+  --surface: #fffef9; /* paper */
+  --fg: #23312d; /* ink */
+  --muted: #56615c;
+  --line: #dde2d8;
+  --field-line: #7a877f; /* the edge of a field: 3:1 on the card and the page */
+  --hover: rgb(36 60 53 / 0.06);
+  --accent: #2f5c4a; /* links and the focus ring */
+  --accent-fill: #243c35; /* pine: the primary button */
+  --on-accent: #ffffff;
+  --tint: #e1ebe0; /* sage */
+  --error: #b42f25;
+  --focus-ring: 2px solid var(--accent);
+  background: var(--bg);
+  color: var(--fg);
+}
+@media (prefers-color-scheme: dark) {
+  /* Dark: the site's pine sections, with sage for what is lit. */
+  .auth-shell {
+    --bg: #142520;
+    --surface: #1d312b;
+    --fg: #eef1ea;
+    --muted: #b5c4b9;
+    --line: #2f4840;
+    --field-line: #6f8a7d;
+    --hover: rgb(238 241 234 / 0.06);
+    --accent: #a8c9b0;
+    --accent-fill: #bbd1b9;
+    --on-accent: #1d312b;
+    --tint: #2d4a40;
+    --error: #ff8a80;
+  }
+}
+.auth-title,
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.auth-brand {
+  margin: 0;
+  gap: var(--space-2);
+  font-weight: var(--weight-title);
+  letter-spacing: -0.02em;
+}
+.app-mark {
+  flex: none;
+  display: block;
+}
 .card h1 {
   font-size: var(--text-xl);
   margin: 0;
@@ -247,7 +300,7 @@ textarea {
   font: inherit;
   color: var(--fg);
   padding: var(--space-2) var(--row-x);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line, var(--line));
   border-radius: var(--r-md);
   background: var(--bg);
   max-width: 280px;
@@ -256,7 +309,7 @@ textarea {
 .card textarea,
 .row input {
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line, var(--line));
   border-radius: var(--r-md);
   background: var(--bg);
   flex: 1;
@@ -3573,6 +3626,11 @@ button.crumb-link:hover {
 /* --- The sidebar's head --- */
 .sidebar-head {
   background: var(--sidebar);
+}
+.sidebar-head .pane-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* --- The rail: the sidebar folded to icons, by its button or in the review --- */
