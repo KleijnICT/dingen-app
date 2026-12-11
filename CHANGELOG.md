@@ -19,6 +19,10 @@
   moving a completed instance leaves the template alone. Clients already
   did this; the conformance set is version 6, with six new cases in
   `actions.json` ("move a repeating task: …"). The feature set stays 1.0.
+- A new app icon, "the inbox": a checked note dropping into a tray, in pine,
+  paper and sage, for the browser tab (now also as `favicon.ico`), the
+  installed web app (with a maskable and a monochrome version) and the home
+  screen on iOS. Notifications get their own single-colour badge.
 
 ### Fixed
 
