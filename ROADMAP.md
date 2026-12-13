@@ -5,7 +5,7 @@ previous one is done, with an exception now and then.
 
 ## Now: the release candidate
 
-Phases 1 and 2 are done, and 1.0.0-rc.1 is the release candidate for 1.0.0:
+Phases 1 and 2 are done, and 1.0.0-rc.2 is the release candidate for 1.0.0:
 the server, the web app and the Linux and Android apps. What it promises:
 
 - The sync protocol (4) stays compatible until 2.0: it only grows, with new
@@ -45,7 +45,7 @@ works as a connector in Claude.
 
 ## 3. Native apps
 
-Linux and Android are release candidates with 1.0.0-rc.1, released on
+Linux and Android are release candidates (1.0.0-rc.2), released on
 GitHub (Android also through Obtainium). In development: iOS, iPadOS and
 macOS; a terminal app for macOS and Linux; Windows. Native per platform, open source,
 working with any Dingen server.

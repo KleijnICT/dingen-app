@@ -1,6 +1,6 @@
 # Contributing
 
-Dingen is a release candidate (1.0.0-rc.1). The most useful contribution right now is a
+Dingen is a release candidate (1.0.0-rc.2). The most useful contribution right now is a
 clear issue: what you did, what you expected, what happened, and the version
 (the image tag you run, or `version` from `/api/health`).
 
@@ -57,7 +57,7 @@ From 1.0.0 on, the server (with the web app) and every app carry a version
   the sync protocol version (4) and the version of the conformance set
   (`spec/conformance/manifest.json`).
 
-Until 1.0.0 nothing changes: the betas and 1.0.0-rc.1 are released together,
+Until 1.0.0 nothing changes: the betas and the release candidates are released together,
 with one number for the server and the apps.
 
 In the changelog, from 1.0.0 on, each version groups its entries under
