@@ -6,9 +6,9 @@
 
 The second release candidate for 1.0.0, on 13 December 2026: a new app
 icon, the website's colours on the sign-in screens, a higher sound when you
-tick a checklist item, long checklist items that wrap, and a repeating task
-that moves and keeps its evening as one series. A pre-release like rc.1: it
-gets the image tags `1.0.0-rc.2` and `:rc`; `:latest` stays on the last
+tick a checklist item, long checklist items that wrap, a repeating task
+that moves and keeps its evening as one series, and Undo after an action on
+several selected tasks. A pre-release like rc.1: it gets the image tags `1.0.0-rc.2` and `:rc`; `:latest` stays on the last
 final release.
 
 **Upgrading**
@@ -23,6 +23,19 @@ final release.
 
 ### Added
 
+- After an action on two or more selected tasks (completing, deleting,
+  moving, a new date) a notice at the bottom says what happened, "9 tasks
+  completed", with **Undo**. Undo puts everything back exactly as it was:
+  status, date, evening, reminder, place and order, the series of a
+  repeating task too, and the next instance that a completion made is taken
+  away again. The notice stays 8 seconds (longer while the pointer or the
+  focus is on it); ⌘Z or Ctrl+Z also undoes. Only the latest action can be
+  undone. `spec/entities.md` §11 has the rule and the words for every app.
+- The selection bar has a button to complete the selected tasks. Its
+  buttons have one order on every platform and at every width (When, Move,
+  Tags, Assign, Delete, then after a gap Complete), so Complete is never
+  next to When; when there is no room, buttons go into ⋮ in a fixed order.
+  `spec/entities.md` §11 fixes the order.
 - Ticking a checklist item plays the sound for checking something off, at
   the same level but two semitones higher (playback rate 1.122, so it is a
   little shorter too). Only when you tick it yourself on this device and the

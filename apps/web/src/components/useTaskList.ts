@@ -22,6 +22,7 @@ import {
 import { useEngine, useWorkspace } from '../store/context.js'
 import { deleteTask, deleteTasks } from '../taskActions.js'
 import { type ClickHow, listKeyAction, rowClickAction } from '../taskPanel.js'
+import { bulkAction } from '../undo.js'
 import { type PanelFocus, TaskPanel } from './TaskPanel.js'
 import type { RowProps } from './TaskRow.js'
 
@@ -136,7 +137,8 @@ export function useTaskList(
       if (openId && ids.includes(openId)) setTaskParam(null)
       // One after another, so the last open instance of a repeating task makes the next one;
       // the sync engine pushes the changes together.
-      deleteTasks(engine, ws, selection)
+      // Several at once can be undone from the notice that follows.
+      bulkAction(engine, 'deleted', selection.length, (w) => deleteTasks(w, ws, selection))
       setAskingDelete(false)
       setSelection(selectOne(next))
       if (selecting) setSelecting(false)

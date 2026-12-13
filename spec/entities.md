@@ -466,6 +466,98 @@ reopened (§10).
 selected tasks at once follows §9.3: one after another, in the order of the
 list.
 
+**Undoing an action on a selection.** One action on a selection of **two
+or more** tasks is easy to make by mistake and hard to repair by hand, so
+the client then shows a notice with **Undo**. What counts:
+
+- Completing, canceling, reopening or deleting the selected tasks.
+- Moving them: to another project, area, heading or list, from a menu or a
+  button, by dragging the selection (also after the question of "Dropping
+  on another group" below), or by dragging it to another place in its list.
+- Changing when they are due: a date, Today, This Evening, Anytime,
+  Someday, a deadline, from the When button or by dragging.
+
+Tags and an assignee do not count: they are as easy to change back as they
+were to change. An action on one task shows no notice; for one task
+checking off is undone with its checkbox (above).
+
+| Action       | English               | Nederlands            |
+| ------------ | --------------------- | --------------------- |
+| Completed    | {n} tasks completed   | {n} taken afgevinkt   |
+| Canceled     | {n} tasks canceled    | {n} taken geannuleerd |
+| Reopened     | {n} tasks reopened    | {n} taken heropend    |
+| Deleted      | {n} tasks deleted     | {n} taken verwijderd  |
+| Moved        | {n} tasks moved       | {n} taken verplaatst  |
+| When changed | {n} tasks rescheduled | {n} taken verzet      |
+| The button   | Undo                  | Ongedaan maken        |
+
+`{n}` is the number of selected tasks the action changed. The notice reads
+as one line, the text then the button ("9 taken afgevinkt · Ongedaan
+maken"). It:
+
+- appears at the bottom of the window, above the toolbar and the selection
+  bar, without covering them, at the moment of the action;
+- stays **8000 ms**, counted while the window is in the foreground and
+  paused while the pointer is over it or the focus is in it; it stays when
+  the user goes to another list;
+- goes away when Undo is used, when it is dismissed (Escape, a close
+  button, or a swipe on a touch screen), when its time is up, or when the
+  next action on a selection replaces it: only the **latest** action can be
+  undone;
+- is announced to a screen reader (a polite live region), and Undo can be
+  reached with the keyboard. With a keyboard, ⌘Z (macOS) or Ctrl+Z is the
+  same as Undo while the notice shows, unless the focus is in a text field.
+
+**What Undo puts back.** Everything exactly as it was just before the
+action, as ordinary changes that are synced like any other:
+
+- Every field the action wrote, on every entity it wrote, gets back the
+  value it had before: on the selected tasks (`status`, `completedAt`,
+  `when`, `daypart`, `reminder`, `deadline`, `projectId`, `areaId`,
+  `headingId`, the orders), and on what changed with them, such as the
+  template of a repeating task (§9) or the neighbours whose order was
+  renumbered.
+- Every entity the action created is deleted: for a completed instance of
+  a repeating task, the next instance its completion made (§9.1).
+- Tasks the action deleted come back (`deleted: false`), as they were. A
+  restored instance takes nothing back (§9.2).
+- Undo writes nothing else, plays no sound and shows no notice of its own.
+  Because its changes are newer, they also win over a change another device
+  made to the same field in those seconds.
+
+**The selection bar.** With two or more tasks selected (or in a selection
+mode after a long press) the bar of the list's buttons acts on the
+selection. Its buttons and their order are the same on every platform and at
+every width, from the start of the bar to its end:
+
+| #   | Button   | English  | Nederlands  | Into ⋮ when short of room |
+| --- | -------- | -------- | ----------- | ------------------------- |
+| 1   | When     | When     | Wanneer     | never                     |
+| 2   | Move     | Move     | Verplaatsen | third                     |
+| 3   | Tags     | Tags     | Tags        | second                    |
+| 4   | Assign   | Assign   | Toewijzen   | first                     |
+| 5   | Delete   | Delete   | Verwijderen | fourth                    |
+| 6   | ⋮        | More     | Meer        | (only when needed)        |
+| 7   | Complete | Complete | Afvinken    | never                     |
+
+- **Complete comes last**, after a gap of at least 16 px (or the platform's
+  usual spacing between groups, if larger), and is never next to When: a
+  slip of the finger must not complete the selection.
+- **Short of room** (a narrow window or phone): the buttons go into ⋮ one by
+  one in the order of the last column (Assign first, then Tags, Move,
+  Delete) until the rest fits. ⋮ then takes their place, just before the
+  gap; in ⋮ they keep the order of the bar. When and Complete always stay
+  in the bar.
+- A client leaves out a button only when it lacks that action altogether
+  (Assign without agents to assign to); the others keep their order. Other
+  actions (cancel, duplicate, a deadline) go into ⋮, after the ones above,
+  never between them in the bar.
+- When, Move, Tags, Assign and Complete act on the open tasks of the
+  selection; Delete on all of them.
+- The number selected ("{n} selected" / "{n} geselecteerd") and the buttons
+  to leave the selection (Cancel, Done) are not part of this order: they
+  stand before the buttons or in a bar of their own.
+
 **Dropping on another group.** A list that groups tasks by project or area
 (Today "By project", Anytime, Someday, and any other grouped list) lets the
 user drag tasks between groups. Dropping within the task's own group only

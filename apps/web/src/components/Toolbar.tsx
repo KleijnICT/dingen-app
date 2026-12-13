@@ -1,7 +1,9 @@
-import type { Task } from '@dingen/core'
+import { type Task, toggleTasks } from '@dingen/core'
 import {
   CalendarClock,
+  CircleCheck,
   CirclePlus,
+  EllipsisVertical,
   FolderInput,
   type LucideIcon,
   Tag as TagIcon,
@@ -9,12 +11,23 @@ import {
   Trash2,
   UserRoundPlus,
 } from 'lucide-react'
-import { createContext, type ReactNode, useContext, useRef, useState } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useAgents } from '../agents.js'
 import { useT } from '../i18n/index.js'
+import { BAR_ORDER, type BarButton, barLayout, barSlots } from '../selectionBar.js'
+import { playCompletionSound } from '../sound.js'
 import { useEngine, useWorkspace } from '../store/context.js'
 import { commitTask, whenFields } from '../taskActions.js'
+import { bulkAction } from '../undo.js'
 import { AssigneeList } from './Assignee.js'
 import { Sheet, SheetDivider, SheetSection, useDismiss } from './Menu.js'
 import { MoveList } from './MoveList.js'
@@ -74,15 +87,23 @@ interface TaskToolbarProps {
   list?: TaskList
 }
 
-type Popup = 'when' | 'move' | 'tags' | 'assign'
+type Popup = 'when' | 'move' | 'tags' | 'assign' | 'more'
+
+/** A button's place in the bar is reserved by this width (narrow / wide). */
+const BUTTON_WIDTH = { narrow: 44, wide: 32 }
+/** The gap before Complete. */
+const COMPLETE_GAP = 16
 
 /**
  * The bar under a list of tasks: new, plan, move, tag and search. With several tasks
- * selected, When, Move and Tags act on all the open ones among them, the bar says how many
- * are selected and a Delete button joins in (Backspace does the same).
+ * selected (or in selection mode) it is the selection bar of spec/entities.md §11: When,
+ * Move, Tags, Assign and Delete in that order, ⋮ for those without room, then after a gap
+ * Complete. Actions on several tasks can be undone from the notice that follows.
  */
 export function TaskToolbar({ onNew, extra, list }: TaskToolbarProps) {
   const t = useT()
+  const engine = useEngine()
+  const ws = useWorkspace()
   const { openSearch } = useContext(ShellActions)
   // On a desktop Search sits in the sidebar's head; on a phone it stays in this bar.
   const narrow = useNarrow()
@@ -90,6 +111,7 @@ export function TaskToolbar({ onNew, extra, list }: TaskToolbarProps) {
   // Assigning only shows once there is an agent to assign to.
   const hasAgents = useAgents().length > 0
   const root = useRef<HTMLDivElement>(null)
+  const count = useRef<HTMLSpanElement>(null)
   const selection = list?.selection ?? []
   const many = selection.length > 1
   const selecting = list?.selecting ?? false
@@ -100,73 +122,135 @@ export function TaskToolbar({ onNew, extra, list }: TaskToolbarProps) {
     cancelDelete?.()
   }
   useDismiss(chosen !== null || asking, dismiss, root)
-  // The open tasks among the selection; When, Move, Tags and Assign act on these.
+  // The open tasks among the selection; When, Move, Tags, Assign and Complete act on these.
   const targets = selection.filter((task) => task.status === 'open')
   const first = targets[0]
-  const popup = asking || !first || (chosen === 'assign' && many) ? null : chosen
+  const popup =
+    asking || (chosen !== 'more' && !first) || (chosen === 'assign' && many) ? null : chosen
   const toggle = (p: Popup) => setPopup((c) => (c === p ? null : p))
   const compact = many || selecting
 
+  // On a phone the bar may be short of room: measure it and put the rest in ⋮.
+  const width = useWidth(root, narrow && compact)
+  const button = narrow ? BUTTON_WIDTH.narrow : BUTTON_WIDTH.wide
+  const reserved = button + COMPLETE_GAP + (count.current?.offsetWidth ?? 0)
+  const slots = narrow ? barSlots(width, reserved, button) : Number.POSITIVE_INFINITY
+  const present = BAR_ORDER.filter((b) => b !== 'assign' || hasAgents)
+  const bar = barLayout(present, slots)
+
+  function complete() {
+    setPopup(null)
+    if (targets.length === 0) return
+    playCompletionSound()
+    // One after another (§9.3), so a series whose open instances are all selected goes on.
+    bulkAction(engine, 'completed', targets.length, (w) => toggleTasks(w, ws, targets))
+  }
+
+  function remove() {
+    setPopup(null)
+    if (asking) list?.cancelDelete()
+    else list?.deleteSelection()
+  }
+
+  const icons: Record<BarButton, LucideIcon> = {
+    when: CalendarClock,
+    move: FolderInput,
+    tags: TagIcon,
+    assign: UserRoundPlus,
+    delete: Trash2,
+  }
+  const labels: Record<BarButton, string> = {
+    when: t('toolbar.when'),
+    move: t('toolbar.move'),
+    tags: t('toolbar.tags'),
+    assign: t('assign.toolbar'),
+    delete: t('selection.delete'),
+  }
+  const disabled = (b: BarButton) =>
+    b === 'delete' ? selection.length === 0 : !first || (b === 'assign' && many)
+  const choose = (b: BarButton) => (b === 'delete' ? remove() : toggle(b))
+  const barButton = (b: BarButton) => (
+    <ToolbarButton
+      key={b}
+      icon={icons[b]}
+      label={labels[b]}
+      disabled={disabled(b)}
+      expanded={b === 'delete' ? asking : popup === b}
+      onClick={() => choose(b)}
+    />
+  )
+
   return (
     <PageToolbar>
-      <div className="toolbar-inner" ref={root}>
+      <div className={`toolbar-inner ${compact ? 'selection-tools' : ''}`} ref={root}>
         {selecting && list && <SelectionBar count={selection.length} list={list} />}
         {onNew && !compact && (
           <ToolbarButton icon={CirclePlus} label={t('toolbar.newTask')} onClick={onNew} />
         )}
         {!compact && extra}
         {many && !selecting && (
-          <span className="selection-count" aria-live="polite">
+          <span className="selection-count" aria-live="polite" ref={count}>
             {t('selection.count', { n: selection.length })}
           </span>
         )}
-        <ToolbarButton
-          icon={CalendarClock}
-          label={t('toolbar.when')}
-          disabled={!first}
-          expanded={popup === 'when'}
-          onClick={() => toggle('when')}
-        />
-        <ToolbarButton
-          icon={FolderInput}
-          label={t('toolbar.move')}
-          disabled={!first}
-          expanded={popup === 'move'}
-          onClick={() => toggle('move')}
-        />
-        <ToolbarButton
-          icon={TagIcon}
-          label={t('toolbar.tags')}
-          disabled={!first}
-          expanded={popup === 'tags'}
-          onClick={() => toggle('tags')}
-        />
-        {hasAgents && (
-          <ToolbarButton
-            icon={UserRoundPlus}
-            label={t('assign.toolbar')}
-            disabled={!first || many}
-            expanded={popup === 'assign'}
-            onClick={() => toggle('assign')}
-          />
-        )}
-        {compact && list && (
-          <ToolbarButton
-            icon={Trash2}
-            label={t('selection.delete')}
-            disabled={selection.length === 0}
-            expanded={asking}
-            onClick={() => {
-              setPopup(null)
-              if (asking) list.cancelDelete()
-              else list.deleteSelection()
-            }}
-          />
+        {compact ? (
+          <>
+            {bar.shown.map(barButton)}
+            {bar.more.length > 0 && (
+              <ToolbarButton
+                icon={EllipsisVertical}
+                label={t('selection.more')}
+                expanded={popup === 'more'}
+                onClick={() => toggle('more')}
+              />
+            )}
+            <span className="toolbar-complete-gap" aria-hidden="true" />
+            <ToolbarButton
+              icon={CircleCheck}
+              label={t('selection.complete')}
+              disabled={targets.length === 0}
+              onClick={complete}
+            />
+          </>
+        ) : (
+          <>
+            {barButton('when')}
+            {barButton('move')}
+            {barButton('tags')}
+            {hasAgents && barButton('assign')}
+          </>
         )}
         {!compact && narrow && (
           <ToolbarButton icon={TextSearch} label={t('toolbar.search')} onClick={openSearch} />
         )}
-        {popup && first && (
+        {popup === 'more' && (
+          <Sheet
+            label={t('selection.more')}
+            role="menu"
+            align="center"
+            side="above"
+            className="toolbar-popover menu"
+            onClose={dismiss}
+          >
+            {bar.more.map((b) => {
+              const Icon = icons[b]
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  role="menuitem"
+                  className={`menu-item ${b === 'delete' ? 'danger' : ''}`}
+                  disabled={disabled(b)}
+                  onClick={() => choose(b)}
+                >
+                  <Icon size={16} className="menu-icon" aria-hidden="true" />
+                  <span className="menu-label">{labels[b]}</span>
+                </button>
+              )
+            })}
+          </Sheet>
+        )}
+        {popup && popup !== 'more' && first && (
           <Sheet
             label={popup === 'assign' ? t('assign.toolbar') : t(`toolbar.${popup}`)}
             align="center"
@@ -195,6 +279,23 @@ export function TaskToolbar({ onNew, extra, list }: TaskToolbarProps) {
       </div>
     </PageToolbar>
   )
+}
+
+/** The width of an element while `on`, kept up to date; 0 while off. */
+function useWidth(ref: RefObject<HTMLElement | null>, on: boolean): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!on || !el) {
+      setWidth(0)
+      return
+    }
+    setWidth(el.clientWidth)
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, on])
+  return width
 }
 
 /** On a touch screen in selection mode: how many are selected, with Cancel and Done. */
@@ -231,11 +332,14 @@ function WhenPopup({ tasks, onDone }: { tasks: Task[]; onDone: () => void }) {
         daypart={task.daypart}
         today={ws.today}
         onChange={(when, daypart, close) => {
-          // One snapshot for all of them; the sync engine pushes the changes together.
-          for (const x of tasks) {
-            const own = tasks.length > 1 && !close ? x.daypart : daypart
-            commitTask(engine, ws, x, whenFields(when, own))
-          }
+          // One snapshot for all of them; the sync engine pushes the changes together. Several
+          // at once can be undone from the notice that follows.
+          bulkAction(engine, 'rescheduled', tasks.length, (w) => {
+            for (const x of tasks) {
+              const own = tasks.length > 1 && !close ? x.daypart : daypart
+              commitTask(w, ws, x, whenFields(when, own))
+            }
+          })
           if (close) onDone()
         }}
       />

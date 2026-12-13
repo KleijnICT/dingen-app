@@ -28,6 +28,7 @@ import { MenuButton, SidebarDrawer, useNarrow } from './components/SidebarDrawer
 import { SideSlot } from './components/SideSlot.js'
 import { PanelSlot } from './components/TaskPanel.js'
 import { ShellActions, ToolbarSlot } from './components/Toolbar.js'
+import { UndoNoticeView } from './components/UndoNotice.js'
 import { UpdateNotice } from './components/UpdateNotice.js'
 import {
   type DragData,
@@ -331,6 +332,7 @@ export function Shell({ user, onSignedOut }: Props) {
                         </ToolbarSlot.Provider>
                       </div>
                     </div>
+                    <UndoNoticeView />
                     {narrow && <div className="toolbar" ref={setToolbar} />}
                   </div>
                   <div className="panel-slot" ref={setPanelSlot} />
