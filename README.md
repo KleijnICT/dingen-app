@@ -11,7 +11,7 @@ built-in MCP server.
   <img src=".github/screenshots/today-light.webp" alt="Today in Dingen: the tasks for the day, with the sidebar of lists, areas and projects" width="1100">
 </picture>
 
-> **Status: release candidate (1.0.0-rc.1).** Dingen is used daily by its
+> **Status: release candidate (1.0.0-rc.2).** Dingen is used daily by its
 > author and is feature complete for self-hosting. The sync protocol stays
 > compatible until 2.0 (see [Compatibility](#compatibility)), and the MCP
 > tools are in the shape they are meant to keep in 1.x. Back up your data
@@ -723,7 +723,7 @@ A task has `daypart` (`evening` or null; only with a date; a `morning` or
   shows a problem. The names they replaced (`assigned_to`, `max_duration`,
   `complete_project` with `reopen`) keep working in 1.x.
   The MCP server info reports the Dingen version with the protocol, for
-  example `1.0.0-rc.1+protocol.4`.
+  example `1.0.0-rc.2+protocol.4`.
 - **Database.** Every release migrates databases from every earlier release,
   from 1.0.0-alpha.1 on, with a backup first (see [Updating](#updating)). CI
   migrates a test database of each alpha and each beta to the latest

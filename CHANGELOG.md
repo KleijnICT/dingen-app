@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 1.0.0-rc.2
+
+The second release candidate for 1.0.0, on 13 December 2026: a new app
+icon, the website's colours on the sign-in screens, a higher sound when you
+tick a checklist item, long checklist items that wrap, and a repeating task
+that moves and keeps its evening as one series. A pre-release like rc.1: it
+gets the image tags `1.0.0-rc.2` and `:rc`; `:latest` stays on the last
+final release.
+
+**Upgrading**
+
+- No database migration and no change to the server's API: the sync
+  protocol stays 4 and the MCP tools are the same as in rc.1.
+- The conformance set is version 7 (rc.1 had 5): new cases in
+  `actions.json` for moving a repeating task. The feature set stays 1.0.
+- Reload the web app to get the new version and its new icon. An installed
+  web app may keep showing the old icon on the home screen or in the dock
+  until you install it again; that is up to the browser and the system.
+
 ### Added
 
 - Ticking a checklist item plays the sound for checking something off, at
