@@ -1,4 +1,4 @@
-import type { Area, ChecklistItem, Project, Task } from '@dingen/core'
+import type { Area, ChecklistItem, Project, Task, Writer } from '@dingen/core'
 import { orderBetween, ordersBetween, placeAt, placeBlockAt, views } from '@dingen/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import type { ListId } from './lists.js'
@@ -12,6 +12,7 @@ import {
   moveFields,
   moveTasks,
 } from './taskActions.js'
+import { bulkAction } from './undo.js'
 
 /**
  * Drag and drop in one place. Every draggable or droppable element carries
@@ -150,43 +151,47 @@ function dropTask(
 ): MoveQuestion | null {
   const tasks = draggedTasks(active.task, active.selection)
   const moving = new Set(tasks.map((t) => t.id))
+  // A selection of several can be undone from the notice that follows (spec/entities.md §11).
+  const run = (write: (w: Writer) => void) => bulkAction(engine, 'moved', tasks.length, write)
   switch (over.type) {
     case 'list': {
       const target = listTarget(over.listId, ws.today)
-      if (target) moveTasks(engine, ws, tasks, target)
+      if (target) run((w) => moveTasks(w, ws, tasks, target))
       return null
     }
     // The sidebar names its target, so dropping there moves at once.
     case 'project':
-      moveTasks(engine, ws, tasks, { kind: 'project', projectId: over.project.id })
+      run((w) => moveTasks(w, ws, tasks, { kind: 'project', projectId: over.project.id }))
       return null
     case 'area':
-      moveTasks(engine, ws, tasks, { kind: 'area', areaId: over.area.id })
+      run((w) => moveTasks(w, ws, tasks, { kind: 'area', areaId: over.area.id }))
       return null
     case 'group': {
-      const apply = () => {
-        const last = over.siblings.filter((s) => !moving.has(s.id)).at(-1)
-        const key = orderKey(over.group)
-        const orders = ordersBetween(last ? key(last) : null, null, tasks.length)
-        landTasks(engine, ws, active, tasks, over, orders)
-      }
+      const apply = () =>
+        run((w) => {
+          const last = over.siblings.filter((s) => !moving.has(s.id)).at(-1)
+          const key = orderKey(over.group)
+          const orders = ordersBetween(last ? key(last) : null, null, tasks.length)
+          landTasks(w, ws, active, tasks, over, orders)
+        })
       return askOrApply(ws, active, tasks, over, apply)
     }
     case 'task': {
       const index = blockIndex(over.siblings, over.task.id, moving, below)
       if (index === null) return null
-      const apply = () => {
-        const siblings = over.siblings.filter((s) => !moving.has(s.id))
-        const field = over.group.orderField ?? 'order'
-        const { orders, renumber } = placeBlockAt(
-          siblings,
-          index,
-          tasks.length,
-          orderKey(over.group),
-        )
-        for (const [id, o] of renumber) engine.mutate('task', id, { [field]: o })
-        landTasks(engine, ws, active, tasks, over, orders)
-      }
+      const apply = () =>
+        run((w) => {
+          const siblings = over.siblings.filter((s) => !moving.has(s.id))
+          const field = over.group.orderField ?? 'order'
+          const { orders, renumber } = placeBlockAt(
+            siblings,
+            index,
+            tasks.length,
+            orderKey(over.group),
+          )
+          for (const [id, o] of renumber) w.mutate('task', id, { [field]: o })
+          landTasks(w, ws, active, tasks, over, orders)
+        })
       return askOrApply(ws, active, tasks, over, apply)
     }
   }
@@ -240,7 +245,7 @@ function askOrApply(
  * what the group means (its project, area, date or evening); tasks already in it only move.
  */
 function landTasks(
-  engine: SyncEngine,
+  engine: Writer,
   ws: Workspace,
   active: Extract<DragData, { type: 'task' }>,
   tasks: readonly Task[],

@@ -173,6 +173,11 @@ export class SyncEngine {
     },
   }
 
+  /** The fields of one record as the replica holds them now, a deleted one too. */
+  current(entityType: EntityType, entityId: string): Record<string, unknown> | undefined {
+    return this.records.get(recordKey(entityType, entityId))?.data
+  }
+
   /** Alle geldige, niet-verwijderde entiteiten van één type; gecachet per versie. */
   entities<T extends EntityType>(entityType: T): Extract<Entity, { id: string }>[] {
     const cached = this.entityCache.get(entityType)

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useT } from '../i18n/index.js'
 import { useEngine, useWorkspace } from '../store/context.js'
 import { type MoveTarget, moveTasks } from '../taskActions.js'
+import { bulkAction } from '../undo.js'
 import { AreaGlyph } from './AreaIcons.js'
 import { ProgressCircle } from './Icons.js'
 
@@ -32,7 +33,8 @@ export function MoveList({ task, onDone, withHeadings = false, others = [] }: Pr
     withHeadings && task.projectId ? views.headingsOf(ws.headings, task.projectId) : []
 
   function move(target: MoveTarget) {
-    moveTasks(engine, ws, [task, ...others], target)
+    const tasks = [task, ...others]
+    bulkAction(engine, 'moved', tasks.length, (w) => moveTasks(w, ws, tasks, target))
     const stay =
       withHeadings &&
       target.kind === 'project' &&

@@ -79,6 +79,8 @@ describe('handleDragEnd with a selection', () => {
     const engine = {
       mutate: (_type: string, id: string, fields: Record<string, unknown>) =>
         changes.set(id, { ...changes.get(id), ...fields }),
+      // What undo reads back (src/undo.ts); this test only looks at the writes.
+      current: () => undefined,
     } as never
     const rect = { top: below ? 100 : 0, height: 10 }
     const event = {
