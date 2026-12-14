@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- MCP tools to rename and delete headings and tags: `update_heading`,
+  `delete_heading`, `update_tag` and `delete_tag`. They do what the app does.
+  Deleting a heading keeps its tasks in the project, without a heading.
+  Deleting a tag takes it off every task and project, which stay, and moves
+  the tags under it to the top level. A heading is named by id or title, and
+  a title that is in more than one project is refused with the projects it is
+  in. Renaming or deleting a heading needs Manage on its project, and a tag
+  Manage on Everything, the same as the server already required for these
+  changes. The sync protocol stays 4.
+
 ## 1.0.0-rc.2
 
 The second release candidate for 1.0.0, on 13 December 2026: a new app

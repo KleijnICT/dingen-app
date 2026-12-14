@@ -209,6 +209,11 @@ export class DingenClient implements Writer {
     return this.self
   }
 
+  /** The space a record is in, or null while the server has not placed it (a new record). */
+  spaceOfRecord(type: EntityType, id: string): string | null {
+    return this.spaceOf.get(recordKey(type, id)) ?? null
+  }
+
   /** The agent's grants, or null for the owner or when the transport cannot tell. */
   async grants(): Promise<AgentGrant[] | null> {
     return (await this.transport.grants?.()) ?? null

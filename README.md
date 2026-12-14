@@ -437,13 +437,18 @@ The MCP server offers these tools:
   `cancel_task`, `delete_task` and `convert_task_to_project`.
 - **Structure:** `create_project`, `update_project`, `complete_project`,
   `reopen_project`, `delete_project`, `create_area`, `update_area`, `delete_area`,
-  `create_heading` and `create_tag`. Deleting a project or area takes
-  everything in it along and needs Manage on it. Renaming and deleting tags
-  is left to the app.
+  `create_heading`, `update_heading`, `delete_heading`, `create_tag`,
+  `update_tag` and `delete_tag`. Deleting a project or area takes
+  everything in it along and needs Manage on it. Deleting a heading keeps its
+  tasks in the project, without a heading; renaming or deleting one needs
+  Manage on its project. Deleting a tag only takes it off tasks and projects,
+  and moves the tags under it to the top level; renaming or deleting a tag
+  needs Manage on Everything, because a tag is in every list.
 - **Review:** `review_queue` and `mark_reviewed` (see below).
 
 Projects, areas, headings and tags can be named by id or exact title; tasks
-by id. Every tool says whether it only reads (`readOnlyHint`) or can delete
+by id. A heading title that is used more than once is refused with the
+projects it is in; pass `project` or the id. Every tool says whether it only reads (`readOnlyHint`) or can delete
 (`destructiveHint`), so a client can ask before it acts. Parameters are
 camelCase; `assigned_to` and `max_duration` of `list_tasks` still work in 1.x
 as `assignedTo` and `maxDuration`, and `complete_project` with `reopen: true`

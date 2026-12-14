@@ -3,6 +3,7 @@ import {
   buildSnapshot,
   cancelTask,
   convertTaskToProject,
+  deleteHeading,
   deleteTasks,
   duplicateOf,
   duplicateTask,
@@ -12,7 +13,7 @@ import {
   type Writer,
 } from './actions.js'
 import { ChecklistItem, type Entity, type EntityType, Project, Task } from './entities.js'
-import { newChecklistItem, newProject, newTask } from './factories.js'
+import { newChecklistItem, newHeading, newProject, newTask } from './factories.js'
 import { createClock } from './hlc.js'
 import { ulid } from './ids.js'
 import { compareOrder, orderBetween } from './order.js'
@@ -117,6 +118,31 @@ describe('duplicate', () => {
       ['Hotel', false, copy.id],
     ])
     expect(copied[0]?.id).not.toBe(items[0]?.id)
+  })
+})
+
+describe('delete a heading', () => {
+  it('keeps its tasks in the project without a heading, done ones and templates too', () => {
+    const heading = newHeading({ title: 'Buy', projectId: 'p1', order: orderBetween(null, null) })
+    const other = newHeading({ title: 'Build', projectId: 'p1', order: orderBetween(null, null) })
+    const order = orderBetween(null, null)
+    const inIt = (title: string, extra: Partial<Task> = {}) =>
+      newTask({ title, projectId: 'p1', headingId: heading.id, order, ...extra })
+    const open = inIt('Open')
+    const done = inIt('Done', { status: 'completed', completedAt: '2026-11-12T08:00:00.000Z' })
+    const gone = inIt('Gone', { deleted: true })
+    const elsewhere = newTask({ title: 'Other', projectId: 'p1', headingId: other.id, order })
+    const writes: [EntityType, string, Record<string, unknown>][] = []
+    const writer: Writer = {
+      create: () => {},
+      mutate: (type, id, fields) => writes.push([type, id, fields]),
+    }
+    deleteHeading(writer, { tasks: [open, done, gone, elsewhere] }, heading)
+    expect(writes).toEqual([
+      ['task', open.id, { headingId: null }],
+      ['task', done.id, { headingId: null }],
+      ['heading', heading.id, { deleted: true }],
+    ])
   })
 })
 

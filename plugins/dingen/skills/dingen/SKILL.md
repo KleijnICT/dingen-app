@@ -83,10 +83,11 @@ week" is usually after completion, "pay rent on the 1st" on a schedule.
 5. **"What's on today?"**: `list_tasks` with `list: "today"`. Mention overdue
    deadlines explicitly. Do not move dates without asking.
 6. **Structure belongs to the user.** Create an area or project only when the
-   user asks or agrees. Renaming tags is done in the app. Deleting a
-   project or area (`delete_project`, `delete_area`) takes everything inside it
-   along and needs Manage on it: only when the user explicitly asks, and
-   prefer `complete_project`.
+   user asks or agrees; the same goes for renaming or deleting a heading or
+   tag (`update_heading`, `delete_heading`, `update_tag`, `delete_tag`).
+   Deleting a project or area (`delete_project`, `delete_area`) takes
+   everything inside it along and needs Manage on it: only when the user
+   explicitly asks, and prefer `complete_project`.
 7. **Prefer reversible actions.** Complete, cancel or move to Someday rather
    than delete. Use `delete_task` only when the user asks to delete.
 8. **Report back briefly** after changes: what was created or changed, where,
@@ -172,6 +173,13 @@ How to guide a review:
 - `delete_project` and `delete_area` delete with all headings and tasks inside
   (like in the app) and refuse without Manage on that project or area, or on
   Everything.
+- `update_heading` renames a heading; `delete_heading` deletes it and keeps
+  its tasks in the project without a heading. Name the heading by id or title;
+  when the title is in more than one project, pass `project` (or use the id).
+  Both need Manage on the project.
+- `update_tag` renames a tag (names are lowercase; a name that is taken is
+  refused); `delete_tag` takes the tag off every task and project, which stay,
+  and moves its child tags to the top level. Both need Manage on Everything.
 - `convert_task_to_project` turns a task that turned out to be bigger into a
   project: title, notes, area, tags, plan date and deadline carry over, each
   checklist item becomes a task, and the task itself is deleted. Propose it,

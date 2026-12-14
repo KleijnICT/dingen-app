@@ -298,6 +298,66 @@ describe('writing within the scope', () => {
     expect((await tool(everything.token, 'delete_project', { id: p3.id })).error).toBe(null)
   })
 
+  it('renaming and deleting headings needs manage on the project; tags manage on everything', async () => {
+    const project = newProject({ title: 'Heading play', areaId: work.id, order: ord() })
+    const heading = newHeading({ title: 'Phase one', projectId: project.id, order: ord() })
+    const task = newTask({
+      title: 'Under phase one',
+      projectId: project.id,
+      headingId: heading.id,
+      when: { kind: 'anytime' },
+      order: ord(),
+    })
+    const tag = newTag({ title: 'scratch', order: ord() })
+    const seed = [
+      change('project', project),
+      change('heading', heading),
+      change('task', task),
+      change('tag', tag),
+    ]
+    const pushed = await app.request('/api/sync/push', json('POST', { changes: seed }, { cookie }))
+    expect(pushed.status).toBe(200)
+
+    const editor = await makeAgent('Heading editor', [
+      { scope: 'area', id: work.id, level: 'edit' },
+      { scope: 'all', level: 'edit' },
+    ])
+    const rename = await tool(editor.token, 'update_heading', { id: heading.id, title: 'Nope' })
+    expect(rename.error).toMatch(/needs Manage/)
+    expect((await tool(editor.token, 'delete_heading', { id: heading.id })).error).toMatch(
+      /needs Manage/,
+    )
+    expect((await tool(editor.token, 'update_tag', { id: 'scratch', title: 'x' })).error).toMatch(
+      /needs Manage on Everything/,
+    )
+    expect((await tool(editor.token, 'delete_tag', { id: 'scratch' })).error).toMatch(
+      /needs Manage on Everything/,
+    )
+
+    const manager = await makeAgent('Heading manager', [
+      { scope: 'project', id: project.id, level: 'manage' },
+    ])
+    const ok = await tool(manager.token, 'update_heading', {
+      id: 'phase one',
+      project: 'Heading play',
+      title: 'Phase 1',
+    })
+    expect(ok.error).toBe(null)
+    expect(ok.data).toMatchObject({ id: heading.id, title: 'Phase 1' })
+    expect((await tool(manager.token, 'delete_heading', { id: 'Phase 1' })).error).toBe(null)
+    const kept = await tool(manager.token, 'get_task', { id: task.id })
+    expect(kept.data).toMatchObject({ projectId: project.id, headingId: null })
+    expect((await tool(manager.token, 'delete_tag', { id: 'scratch' })).error).toMatch(
+      /needs Manage on Everything/,
+    )
+
+    const everything = await makeAgent('Tag manager', [{ scope: 'all', level: 'manage' }])
+    const renamed = await tool(everything.token, 'update_tag', { id: 'scratch', title: 'Scrap' })
+    expect(renamed.error).toBe(null)
+    expect(renamed.data.title).toBe('scrap')
+    expect((await tool(everything.token, 'delete_tag', { id: 'scrap' })).error).toBe(null)
+  })
+
   it('moving a task to a place outside the scope is refused', async () => {
     const agent = await makeAgent('Two places', [
       { scope: 'project', id: site.id, level: 'edit' },
