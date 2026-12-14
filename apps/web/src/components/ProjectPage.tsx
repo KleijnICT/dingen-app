@@ -1,4 +1,5 @@
 import {
+  deleteHeading,
   type Heading,
   newHeading,
   orderBetween,
@@ -88,10 +89,7 @@ export function ProjectPage({ project, focusSignal, headerExtra }: Props) {
   }
 
   function removeHeading(heading: Heading) {
-    for (const task of all) {
-      if (task.headingId === heading.id) engine.mutate('task', task.id, { headingId: null })
-    }
-    engine.mutate('heading', heading.id, { deleted: true })
+    deleteHeading(engine, ws, heading)
   }
 
   function moveToArea(areaId: string | null) {

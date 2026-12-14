@@ -558,6 +558,20 @@ export function deleteProject(w: Writer, ws: Snapshot, project: Project): void {
   w.mutate('project', project.id, { deleted: true })
 }
 
+/**
+ * Deletes a heading. Its tasks stay in the project, without a heading: open
+ * and done ones, and the template of a repeating task, so no task points at
+ * a deleted heading.
+ */
+export function deleteHeading(w: Writer, ws: Pick<Snapshot, 'tasks'>, heading: Heading): void {
+  for (const task of ws.tasks) {
+    if (!task.deleted && task.headingId === heading.id) {
+      w.mutate('task', task.id, { headingId: null })
+    }
+  }
+  w.mutate('heading', heading.id, { deleted: true })
+}
+
 /** Deletes an area with everything in it: its projects (and their tasks) and its loose tasks. */
 export function deleteArea(w: Writer, ws: Snapshot, area: Area): void {
   for (const project of ws.projects) {

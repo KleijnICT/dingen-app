@@ -1,4 +1,4 @@
-import type { Change } from '@dingen/core'
+import type { AgentGrant, Change } from '@dingen/core'
 import { SYNC_PROTOCOL } from '@dingen/core'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -47,7 +47,7 @@ describe('mcp', () => {
 
   it('marks every tool as read-only or not, and the deleting ones as destructive', async () => {
     const { tools } = await mcp.listTools()
-    expect(tools).toHaveLength(24)
+    expect(tools).toHaveLength(28)
     const ann = Object.fromEntries(tools.map((t) => [t.name, t.annotations ?? {}]))
     for (const name of [
       'overview',
@@ -63,6 +63,8 @@ describe('mcp', () => {
       'delete_task',
       'delete_project',
       'delete_area',
+      'delete_heading',
+      'delete_tag',
       'convert_task_to_project',
     ]) {
       expect(ann[name]).toMatchObject({ destructiveHint: true })
@@ -403,5 +405,170 @@ describe('mcp reviews', () => {
     await expect(call('get_task', { id: inArea.id })).rejects.toThrow()
     const o = await call('overview')
     expect(o.areas.map((a: { id: string }) => a.id)).not.toContain(area.id)
+  })
+})
+
+describe('mcp headings and tags', () => {
+  const store = new MemoryTransport()
+  const claude = new Client({ name: 'test-structure', version: '0' })
+
+  async function scall(name: string, args: Record<string, unknown> = {}) {
+    const res = await claude.callTool({ name, arguments: args })
+    const text = (res.content as { type: string; text: string }[])[0]?.text ?? ''
+    if (res.isError) throw new Error(text)
+    return JSON.parse(text)
+  }
+
+  beforeAll(async () => {
+    const server = createMcpServer(new DingenClient(store, { today: () => TODAY }))
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(a)
+    await claude.connect(b)
+  })
+
+  it('renames a heading by id or title, and asks for the project when a title is not unique', async () => {
+    const one = await scall('create_project', { title: 'Keuken', headings: ['Kopen', 'Bouwen'] })
+    const two = await scall('create_project', { title: 'Badkamer', headings: ['Kopen'] })
+    const [kopen] = one.headings
+    const task = await scall('create_task', { title: 'Kraan', project: one.id, heading: 'Kopen' })
+
+    await expect(scall('update_heading', { id: 'kopen', title: 'X' })).rejects.toThrow(
+      /More than one heading is called "kopen" \(in "Keuken", "Badkamer"\); pass `project`/,
+    )
+    const renamed = await scall('update_heading', {
+      id: 'Kopen',
+      project: 'keuken',
+      title: '  Inkopen ',
+    })
+    expect(renamed).toEqual({ id: kopen.id, title: 'Inkopen', project: one.id })
+    expect((await scall('get_task', { id: task.id })).heading).toBe('Inkopen')
+    expect(
+      await scall('update_heading', { id: two.headings[0].id, title: 'Spullen' }),
+    ).toMatchObject({ project: two.id, title: 'Spullen' })
+    await expect(scall('update_heading', { id: kopen.id, title: '   ' })).rejects.toThrow(
+      /needs a title/,
+    )
+    await expect(
+      scall('update_heading', { id: 'Nergens', project: one.id, title: 'X' }),
+    ).rejects.toThrow(/No heading "Nergens" in project "Keuken"/)
+  })
+
+  it('refuses a title used twice in one project, but takes the id', async () => {
+    const p = await scall('create_project', { title: 'Tuin', headings: ['Later', 'Later'] })
+    await expect(scall('update_heading', { id: 'later', title: 'Y' })).rejects.toThrow(
+      /More than one heading in project "Tuin" is called "later"; use the id/,
+    )
+    await expect(
+      scall('update_heading', { id: 'later', project: 'Tuin', title: 'Y' }),
+    ).rejects.toThrow(/use the id/)
+    expect((await scall('update_heading', { id: p.headings[1].id, title: 'Ooit' })).title).toBe(
+      'Ooit',
+    )
+  })
+
+  it('deletes a heading and keeps its tasks in the project without a heading', async () => {
+    const p = await scall('create_project', { title: 'Verhuizen', headings: ['Inpakken'] })
+    const open = await scall('create_task', { title: 'Dozen', project: p.id, heading: 'Inpakken' })
+    const done = await scall('create_task', { title: 'Tape', project: p.id, heading: 'Inpakken' })
+    await scall('complete_task', { id: done.id })
+    const gone = await scall('delete_heading', { id: 'inpakken', project: 'Verhuizen' })
+    expect(gone).toEqual({ deleted: p.headings[0].id, project: p.id, tasksKeptWithoutHeading: 2 })
+    for (const id of [open.id, done.id]) {
+      const t = await scall('get_task', { id })
+      expect(t).toMatchObject({ projectId: p.id, headingId: null, project: 'Verhuizen' })
+    }
+    expect(
+      (await scall('overview')).looseProjects.find((x: { id: string }) => x.id === p.id).headings,
+    ).toEqual([])
+    await expect(scall('delete_heading', { id: p.headings[0].id })).rejects.toThrow(/No heading/)
+  })
+
+  it('renames a tag to a normalized name and refuses a name that is taken', async () => {
+    const waiting = await scall('create_tag', { title: 'Wachten' })
+    await scall('create_tag', { title: 'Thuis' })
+    const task = await scall('create_task', { title: 'Pakket', tags: ['wachten'] })
+    const renamed = await scall('update_tag', { id: 'WACHTEN', title: '  Wacht   op  ' })
+    expect(renamed).toEqual({ id: waiting.id, title: 'wacht op', parent: null })
+    expect((await scall('get_task', { id: task.id })).tags).toEqual(['wacht op'])
+    await expect(scall('update_tag', { id: waiting.id, title: 'Thuis' })).rejects.toThrow(
+      /already called "thuis"/,
+    )
+    await expect(scall('update_tag', { id: waiting.id, title: '   ' })).rejects.toThrow(
+      /needs a name/,
+    )
+    await expect(scall('update_tag', { id: 'bestaat niet', title: 'x' })).rejects.toThrow(/No tag/)
+  })
+
+  it('deletes a tag: it comes off tasks and projects, which stay, and its children move up', async () => {
+    const parent = await scall('create_tag', { title: 'Werk' })
+    const child = await scall('create_tag', { title: 'Bellen', parent: 'werk' })
+    const task = await scall('create_task', { title: 'Offerte', tags: ['werk', 'bellen'] })
+    const project = await scall('create_project', { title: 'Klant', tags: ['werk'] })
+    const gone = await scall('delete_tag', { id: 'Werk' })
+    expect(gone).toEqual({
+      deleted: parent.id,
+      untaggedTasks: 1,
+      untaggedProjects: 1,
+      movedToTopLevel: ['bellen'],
+    })
+    expect((await scall('get_task', { id: task.id })).tagIds).toEqual([child.id])
+    const o = await scall('overview')
+    expect(o.tags.find((t: { id: string }) => t.id === parent.id)).toBeUndefined()
+    expect(o.tags.find((t: { id: string }) => t.id === child.id).parent).toBeNull()
+    const p = o.looseProjects.find((x: { id: string }) => x.id === project.id)
+    expect(p.tags).toBeUndefined()
+    await expect(scall('delete_tag', { id: parent.id })).rejects.toThrow(/No tag/)
+  })
+})
+
+describe('mcp headings and tags with limited access', () => {
+  /** A memory store for an agent with these grants; the server itself is not in this test. */
+  class GrantedTransport extends MemoryTransport {
+    grantsNow: AgentGrant[] | null = null
+    async grants() {
+      return this.grantsNow
+    }
+  }
+  const store = new GrantedTransport()
+  const agent = new Client({ name: 'test-grants', version: '0' })
+
+  async function gcall(name: string, args: Record<string, unknown> = {}) {
+    const res = await agent.callTool({ name, arguments: args })
+    const text = (res.content as { type: string; text: string }[])[0]?.text ?? ''
+    if (res.isError) throw new Error(text)
+    return JSON.parse(text)
+  }
+
+  beforeAll(async () => {
+    const server = createMcpServer(new DingenClient(store, { today: () => TODAY }))
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(a)
+    await agent.connect(b)
+  })
+
+  it('needs Manage on the project for headings and Manage on Everything for tags', async () => {
+    const p = await gcall('create_project', { title: 'Site', headings: ['Ontwerp'] })
+    await gcall('create_tag', { title: 'Later' })
+    store.grantsNow = [
+      { scope: 'project', id: p.id, level: 'edit' },
+      { scope: 'all', level: 'edit' },
+    ]
+    await expect(gcall('update_heading', { id: 'Ontwerp', title: 'X' })).rejects.toThrow(
+      /Not allowed: renaming the heading "Ontwerp" needs Manage/,
+    )
+    await expect(gcall('delete_heading', { id: 'Ontwerp' })).rejects.toThrow(/needs Manage/)
+    await expect(gcall('update_tag', { id: 'later', title: 'x' })).rejects.toThrow(
+      /needs Manage on Everything/,
+    )
+    await expect(gcall('delete_tag', { id: 'later' })).rejects.toThrow(/needs Manage on Everything/)
+
+    store.grantsNow = [{ scope: 'project', id: p.id, level: 'manage' }]
+    expect((await gcall('update_heading', { id: 'Ontwerp', title: 'Design' })).title).toBe('Design')
+    await expect(gcall('delete_tag', { id: 'later' })).rejects.toThrow(/needs Manage on Everything/)
+    expect((await gcall('delete_heading', { id: 'Design' })).deleted).toBe(p.headings[0].id)
+
+    store.grantsNow = [{ scope: 'all', level: 'manage' }]
+    expect((await gcall('update_tag', { id: 'later', title: 'ooit' })).title).toBe('ooit')
+    expect((await gcall('delete_tag', { id: 'ooit' })).untaggedTasks).toBe(0)
   })
 })

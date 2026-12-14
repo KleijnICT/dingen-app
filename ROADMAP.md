@@ -14,7 +14,8 @@ the server, the web app and the Linux and Android apps. What it promises:
   first.
 - The MCP tools were reviewed for 1.0 and are meant to stay as they are in
   1.x; until 1.0.0 they change only if the release candidate shows a
-  problem.
+  problem. 1.0.0 adds tools to rename and delete headings and tags; nothing
+  is renamed or removed.
 - From 1.0.0 on the version number tells you what a product can do:
   `<major>.<minor>` is the feature set and is the same for the server and
   every app, the last number counts bugfix releases per product. So server

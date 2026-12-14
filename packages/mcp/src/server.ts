@@ -10,7 +10,9 @@ import {
   type Daypart,
   daysBetween,
   deleteArea,
+  deleteHeading,
   deleteProject,
+  deleteTag,
   deleteTask,
   eveningOnly,
   fitsDuration,
@@ -19,6 +21,7 @@ import {
   MAX_DURATION,
   mirrorChecklist,
   moveFields,
+  nameIssue,
   newArea,
   newChecklistItem,
   newHeading,
@@ -63,6 +66,11 @@ const WhenInput = z
   .describe("'inbox', 'anytime', 'someday', 'today', 'tomorrow' or a date YYYY-MM-DD")
 const DateInput = z.string().describe("A date YYYY-MM-DD, or 'today' / 'tomorrow'")
 const Ref = z.string().describe('Id or exact title (case-insensitive)')
+const HeadingRef = z
+  .string()
+  .describe(
+    "Heading id (from the project's headings in overview), or its exact title (case-insensitive)",
+  )
 const TaskId = z
   .string()
   .describe(
@@ -703,7 +711,7 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     ({ id }) =>
       run(async (ws) => {
         const project = findProject(ws, id)
-        await requireManage(client, `project "${project.title}"`, {
+        await requireManage(client, `deleting the project "${project.title}"`, {
           kind: 'project',
           projectId: project.id,
           areaId: project.areaId,
@@ -782,7 +790,10 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
     ({ id }) =>
       run(async (ws) => {
         const area = findArea(ws, id)
-        await requireManage(client, `area "${area.title}"`, { kind: 'area', areaId: area.id })
+        await requireManage(client, `deleting the area "${area.title}"`, {
+          kind: 'area',
+          areaId: area.id,
+        })
         deleteArea(client, ws, area)
         return { deleted: area.id }
       }),
@@ -827,6 +838,119 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
       }),
   )
 
+  server.registerTool(
+    'update_heading',
+    {
+      title: 'Rename a heading',
+      description:
+        "Renames a heading of a project, like renaming it in the app; its tasks stay under it. Name the heading by id, or by its exact title; pass `project` when that title is not unique. Needs Manage on the heading's project (or on its area, or on Everything); with less it refuses.",
+      inputSchema: z.object({
+        id: HeadingRef,
+        project: Ref.optional().describe(
+          'The project of the heading; needed for a title that is used in more than one project',
+        ),
+        title: z.string().min(1),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    (input) =>
+      run(async (ws) => {
+        const { heading, project } = findHeadingRef(ws, input.id, input.project)
+        const title = input.title.trim()
+        if (!title) throw new ToolError('A heading needs a title')
+        await requireManage(
+          client,
+          `renaming the heading "${heading.title}"`,
+          projectPlace(project),
+        )
+        if (title !== heading.title) client.mutate('heading', heading.id, { title })
+        return { id: heading.id, title, project: project.id }
+      }),
+  )
+
+  server.registerTool(
+    'delete_heading',
+    {
+      title: 'Delete a heading',
+      description:
+        "Deletes a heading, like deleting it in the app. Its tasks are not deleted: they stay in the project without a heading (open and completed ones, and repeating tasks). Name the heading by id, or by its exact title; pass `project` when that title is not unique. Needs Manage on the heading's project (or on its area, or on Everything); with less it refuses. Only when the user asked for it.",
+      inputSchema: z.object({
+        id: HeadingRef,
+        project: Ref.optional().describe(
+          'The project of the heading; needed for a title that is used in more than one project',
+        ),
+      }),
+      annotations: { destructiveHint: true },
+    },
+    (input) =>
+      run(async (ws) => {
+        const { heading, project } = findHeadingRef(ws, input.id, input.project)
+        await requireManage(
+          client,
+          `deleting the heading "${heading.title}"`,
+          projectPlace(project),
+        )
+        const kept = ws.tasks.filter(
+          (t) => !t.deleted && t.repeat === null && t.headingId === heading.id,
+        ).length
+        deleteHeading(client, ws, heading)
+        return { deleted: heading.id, project: project.id, tasksKeptWithoutHeading: kept }
+      }),
+  )
+
+  server.registerTool(
+    'update_tag',
+    {
+      title: 'Rename a tag',
+      description:
+        'Renames a tag, like renaming it in Settings: every task and project with the tag shows the new name. Tag names are lowercase; another tag with the same name is refused. Needs Manage on Everything, because a tag is in every list; with less it refuses.',
+      inputSchema: z.object({ id: Ref, title: z.string().min(1) }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    (input) =>
+      run(async (ws) => {
+        const tag = findTag(ws, input.id)
+        await requireManageAll(client, `renaming the tag "${tag.title}"`)
+        const issue = nameIssue(ws.tags, tag, input.title, (t) => client.spaceOfRecord('tag', t.id))
+        if (issue === 'empty') throw new ToolError('A tag needs a name')
+        if (issue === 'taken')
+          throw new ToolError(`Another tag is already called "${normalizeTagTitle(input.title)}"`)
+        const title = normalizeTagTitle(input.title)
+        if (title !== tag.title) client.mutate('tag', tag.id, { title })
+        const parent = tag.parentId ? ws.tags.find((t) => t.id === tag.parentId) : undefined
+        return { id: tag.id, title, parent: parent && !parent.deleted ? parent.title : null }
+      }),
+  )
+
+  server.registerTool(
+    'delete_tag',
+    {
+      title: 'Delete a tag',
+      description:
+        'Deletes a tag, like deleting it in Settings. The tasks and projects that had it are not deleted: only the tag comes off them. Tags nested under it move to the top level. Needs Manage on Everything, because a tag is in every list; with less it refuses. Only when the user asked for it.',
+      inputSchema: z.object({ id: Ref }),
+      annotations: { destructiveHint: true },
+    },
+    (input) =>
+      run(async (ws) => {
+        const tag = findTag(ws, input.id)
+        await requireManageAll(client, `deleting the tag "${tag.title}"`)
+        const result = {
+          deleted: tag.id,
+          untaggedTasks: ws.tasks.filter(
+            (t) => !t.deleted && t.repeat === null && t.tagIds.includes(tag.id),
+          ).length,
+          untaggedProjects: ws.projects.filter((p) => !p.deleted && p.tagIds.includes(tag.id))
+            .length,
+          movedToTopLevel: ws.tags
+            .filter((t) => !t.deleted && t.parentId === tag.id)
+            .map((t) => t.title),
+        }
+        deleteTag(client, ws, tag.id)
+        return result
+      }),
+  )
+
   registerActivityTool(server, client)
   registerReviewTools(server, client, {
     run,
@@ -841,14 +965,32 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
   return server
 }
 
-/** Refuses unless the agent has Manage on `place` (the owner and unrestricted clients always pass). */
-async function requireManage(client: DingenClient, what: string, place: Place): Promise<void> {
+/**
+ * Refuses unless the agent has Manage on `place` (the owner and unrestricted
+ * clients always pass). `doing` names the action, e.g. `deleting the project "X"`.
+ */
+async function requireManage(client: DingenClient, doing: string, place: Place): Promise<void> {
   const grants = await client.grants()
   if (levelFor(grants, place) !== 'manage') {
     throw new ToolError(
-      `Not allowed: deleting the ${what} needs Manage on it (or on Everything); this agent has less. Ask the user to raise the agent's access, or to delete it themselves.`,
+      `Not allowed: ${doing} needs Manage on it (or on Everything); this agent has less. Ask the user to raise the agent's access, or to do it themselves.`,
     )
   }
+}
+
+/** Refuses unless the agent has Manage on Everything, as the server does for changing a tag. */
+async function requireManageAll(client: DingenClient, doing: string): Promise<void> {
+  const grants = await client.grants()
+  if (grants !== null && !grants.some((g) => g.scope === 'all' && g.level === 'manage')) {
+    throw new ToolError(
+      `Not allowed: ${doing} needs Manage on Everything, because a tag is in every list; this agent has less. Ask the user to raise the agent's access, or to do it themselves.`,
+    )
+  }
+}
+
+/** Where a project's headings live, for the access check. */
+function projectPlace(project: Project): Place {
+  return { kind: 'project', projectId: project.id, areaId: project.areaId }
 }
 
 // ---------- lookups
@@ -920,6 +1062,42 @@ function findTag(ws: Snapshot, ref: string): Tag {
     'tag',
   )
   return live.find((t) => t.id === match.id) as Tag
+}
+
+/**
+ * A heading in an open project, by id or exact title. A title used by more
+ * than one heading (in one project, or across projects without `projectRef`)
+ * is refused with the places it is in, so the caller can pick.
+ */
+function findHeadingRef(
+  ws: Snapshot,
+  ref: string,
+  projectRef: string | undefined,
+): { heading: Heading; project: Project } {
+  const projects = projectRef ? [findProject(ws, projectRef)] : ws.projects.filter(views.isOpen)
+  const byProject = new Map(projects.map((p) => [p.id, p]))
+  const live = ws.headings.filter((h) => !h.deleted && byProject.has(h.projectId))
+  const withProject = (heading: Heading) => ({
+    heading,
+    project: byProject.get(heading.projectId) as Project,
+  })
+  const byId = live.find((h) => h.id === ref)
+  if (byId) return withProject(byId)
+  const needle = ref.trim().toLowerCase()
+  const matches = live.filter((h) => h.title.trim().toLowerCase() === needle)
+  if (matches.length === 1) return withProject(matches[0] as Heading)
+  const inProject = projectRef ? ` in project "${(projects[0] as Project).title}"` : ''
+  if (matches.length > 1) {
+    const titles = [...new Set(matches.map((h) => byProject.get(h.projectId)?.title))]
+    if (titles.length === 1)
+      throw new ToolError(
+        `More than one heading in project "${titles[0]}" is called "${ref}"; use the id`,
+      )
+    throw new ToolError(
+      `More than one heading is called "${ref}" (in ${titles.map((t) => `"${t}"`).join(', ')}); pass \`project\` or use the id`,
+    )
+  }
+  throw new ToolError(`No heading "${ref}"${inProject}`)
 }
 
 function findHeading(ws: Snapshot, project: Project, ref: string): Heading {

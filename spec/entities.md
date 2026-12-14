@@ -123,6 +123,11 @@ A divider within a project.
 | `title`     | string |         |                                          |
 | `order`     | Order  |         | Place among the headings of the project. |
 
+Deleting a heading does not delete its tasks. In the same batch, every task
+with that `headingId` (open, done or a repeat template) gets
+`headingId: null` and stays in the project; then the heading gets
+`deleted: true`.
+
 ## 6. task
 
 | Field         | Type                       | Default | Meaning                                                                             |
@@ -251,7 +256,12 @@ A step within a task.
 | `order`    | Order      |         | Place among the tags.                                                                                       |
 
 Match a typed name against existing tags after normalizing both, so a tag is
-never made twice.
+never made twice. Renaming a tag is refused when the new name is empty or
+another live tag in the same space has it.
+
+Deleting a tag does not delete what has it. In the same batch, the tag's id
+comes off the `tagIds` of every task and project, the tags under it get
+`parentId: null`, and then the tag gets `deleted: true`.
 
 ## 9. Repeating tasks
 
