@@ -35,9 +35,23 @@ export function InlineInput({
   useLayoutEffect(() => {
     const el = area.current
     if (!wrap || !el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    fitHeight(el)
   }, [wrap, draft])
+
+  // …and with its width: a narrower window, or something next to it that
+  // appears later, needs more lines, which a fixed height would cut off.
+  useEffect(() => {
+    const el = area.current
+    if (!wrap || !el || typeof ResizeObserver === 'undefined') return
+    let width = el.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      fitHeight(el)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [wrap])
 
   // Follow outside changes (another device) while not typing.
   useEffect(() => {
@@ -98,4 +112,10 @@ export function InlineInput({
       onChange={(e) => setDraft(e.target.value)}
     />
   )
+}
+
+/** Makes a wrapping title exactly as tall as its text. */
+function fitHeight(el: HTMLTextAreaElement): void {
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight}px`
 }

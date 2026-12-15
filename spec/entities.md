@@ -113,6 +113,27 @@ A result that takes more than one task. In an area, or loose.
 | `reviewedAt`  | Instant or null      | `null`  | As for an area.                                                        |
 | `reviewEvery` | ReviewEvery or null  | `null`  | As for an area.                                                        |
 
+### 4.1 The head of a project or area on screen
+
+The page of a project or area starts with its title. The members who can
+reach it (you and the agents with access, see `access` in the API) are shown
+as small badges. On every client and at every width:
+
+- The title is always shown in full. It wraps onto as many lines as it
+  needs and is never cut off or shortened with an ellipsis, not even when
+  the window gets narrower or the badges arrive after the title.
+- The badges sit on their own line under the title, never beside it, so they
+  take no width from it.
+- At most three badges are shown. With more members, the third place shows
+  "+N" instead, where N is the number not shown (four members: two badges
+  and "+2"). The full list is in the Members panel.
+
+In the sidebar, a project or area name stays on one line and is cut off
+with an ellipsis when it does not fit; the sidebar does not grow for it. The full name is
+then available as a tooltip (or the platform's equivalent), and nothing at
+the end of the row, such as the arrow that folds an area or a count, covers
+the name: the name ends before it.
+
 ## 5. heading
 
 A divider within a project.

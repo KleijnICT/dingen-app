@@ -264,9 +264,9 @@ export function ProjectPage({ project, focusSignal, headerExtra }: Props) {
               autoFocus={project.title === ''}
               onCommit={(title) => engine.mutate('project', project.id, { title })}
             />
-            <MemberAvatars entries={access.entries} />
           </>
         }
+        members={<MemberAvatars entries={access.entries} />}
         actions={
           <>
             {headerExtra}

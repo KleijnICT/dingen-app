@@ -13,6 +13,8 @@ import { TagFilter, useFilterTags } from './TagFilter.js'
 interface Props {
   /** The title: an h1, or the inline title field of a project or area with what goes with it. */
   title: ReactNode
+  /** A line of its own under the title: the member badges of a project or area (spec §4.1). */
+  members?: ReactNode
   /** One small muted line under the title (Today's date and total). */
   subtitle?: ReactNode
   /** Quiet icon buttons on the right of the title row: filter, focus, the `…` menu. */
@@ -27,7 +29,7 @@ interface Props {
  * only the filters that are on. The page's quiet icon buttons sit in the content pane's head
  * on a desktop, and on the title row on a phone.
  */
-export function PageHeader({ title, subtitle, actions, children, className = '' }: Props) {
+export function PageHeader({ title, members, subtitle, actions, children, className = '' }: Props) {
   const headSlot = useContext(ContentHead).page
   const buttons = actions && <div className="page-header-actions">{actions}</div>
   return (
@@ -36,6 +38,7 @@ export function PageHeader({ title, subtitle, actions, children, className = '' 
         <div className="page-header-title">{title}</div>
         {headSlot ? buttons && createPortal(buttons, headSlot) : buttons}
       </div>
+      {members}
       {subtitle && <p className="page-subtitle">{subtitle}</p>}
       {children}
     </header>

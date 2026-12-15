@@ -88,9 +88,9 @@ export function AreaPage({ area, focusSignal, headerExtra, showProjects = true }
               autoFocus={area.title === ''}
               onCommit={(title) => engine.mutate('area', area.id, { title })}
             />
-            <MemberAvatars entries={access.entries} />
           </>
         }
+        members={<MemberAvatars entries={access.entries} />}
         actions={
           <>
             {headerExtra}
