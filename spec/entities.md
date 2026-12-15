@@ -493,7 +493,8 @@ and the heading looks like that project's or area's row in the sidebar:
 
 - A project group: the project's progress circle (the share of its tasks
   that are done, dotted when the project is on Someday) before its title,
-  in the same colour as in the sidebar.
+  exactly as that client draws it in its own sidebar. This spec does not fix
+  the circle's colour.
 - An area group: the area's icon in the area's colour before its name. An
   area without an icon gets the default area icon; one without a colour,
   the muted text colour.
@@ -501,6 +502,11 @@ and the heading looks like that project's or area's row in the sidebar:
 The circle and the icon are as large as the heading's text, or a little
 larger, and every list that groups by project or area uses the same
 heading.
+
+**Open parity point.** The colour of a project's progress circle differs
+between clients: the web app uses the app's accent colour, the Linux,
+Android and Apple apps the colour of the project's area. Until that is
+settled, a client keeps its sidebar colour in the group heading too.
 
 ## 11. Checking off, undoing and counts
 
