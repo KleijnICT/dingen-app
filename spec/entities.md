@@ -466,6 +466,24 @@ rules and orders are in `conformance/README.md` under "views" and pinned by
 Templates and deleted tasks are in no list. Tasks of a project that is
 completed, canceled or deleted are only in the Logbook.
 
+### 10.1 Groups by project or area on screen
+
+Today grouped by project, Anytime and Someday show their tasks in groups:
+tasks without a project or area first, then one group per project or area
+in sidebar order. Each group has a heading that opens the project or area,
+and the heading looks like that project's or area's row in the sidebar:
+
+- A project group: the project's progress circle (the share of its tasks
+  that are done, dotted when the project is on Someday) before its title,
+  in the same colour as in the sidebar.
+- An area group: the area's icon in the area's colour before its name. An
+  area without an icon gets the default area icon; one without a colour,
+  the muted text colour.
+
+The circle and the icon are as large as the heading's text, or a little
+larger, and every list that groups by project or area uses the same
+heading.
+
 ## 11. Checking off, undoing and counts
 
 This is behaviour in the user interface, the same in every client. It is not

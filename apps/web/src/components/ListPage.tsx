@@ -18,12 +18,13 @@ import {
   listTasks,
 } from '../lists.js'
 import { setFocusMode, setTodayView, useFocusMode, useTodayView } from '../prefs.js'
-import { areaPath, navigate, projectPath } from '../router.js'
+import { areaPath, projectPath } from '../router.js'
 import { useEngine, useWorkspace } from '../store/context.js'
 import { createInboxTask, type MoveTarget, useLinger } from '../taskActions.js'
 import { markTodaySeen, newInToday, useTodaySeen, whenSetOn } from '../todaySeen.js'
 import { DayEvents } from './CalendarEvents.js'
 import { EmptyState } from './EmptyState.js'
+import { GroupHeading } from './GroupHeading.js'
 import { MoreMenu } from './Menu.js'
 import {
   ActiveFilters,
@@ -35,7 +36,7 @@ import {
 import { ProjectRow } from './ProjectRow.js'
 import { TaskGroup } from './TaskGroup.js'
 import type { RowProps } from './TaskRow.js'
-import { TodayBody, TodayTotal } from './TodayBody.js'
+import { type ContainerGroup, TodayBody, TodayTotal } from './TodayBody.js'
 import { TaskToolbar } from './Toolbar.js'
 import { useOnSignal, useTaskList } from './useTaskList.js'
 
@@ -217,11 +218,7 @@ export function ListPage({
           {groupByContainer(shown).map((g) => (
             <div key={g.key} className="group">
               {g.key !== 'none' && (
-                <h2 className="group-title">
-                  <button type="button" className="group-link" onClick={() => navigate(g.href)}>
-                    {g.title}
-                  </button>
-                </h2>
+                <GroupHeading project={g.project} area={g.area} title={g.title} href={g.href} />
               )}
               {group(g.key, g.target, g.tasks)}
             </div>
@@ -239,16 +236,18 @@ export function ListPage({
       const key = groupKeyOf(task)
       byKey.set(key, [...(byKey.get(key) ?? []), task])
     }
-    const groups: {
-      key: string
-      title: string
-      href: string
-      tasks: Task[]
-      target: MoveTarget
-    }[] = []
+    const groups: ContainerGroup[] = []
     const loose = byKey.get('none')
     if (loose)
-      groups.push({ key: 'none', title: '', href: '', tasks: loose, target: { kind: 'none' } })
+      groups.push({
+        key: 'none',
+        project: null,
+        area: null,
+        title: '',
+        href: '',
+        tasks: loose,
+        target: { kind: 'none' },
+      })
     for (const g of containerGroups(ws)) {
       const items = byKey.get(g.key)
       if (!items) continue
@@ -256,6 +255,8 @@ export function ListPage({
         g.project
           ? {
               key: g.key,
+              project: g.project,
+              area: null,
               title: g.project.title || t('project.untitled'),
               href: projectPath(g.project.id),
               tasks: items,
@@ -263,6 +264,8 @@ export function ListPage({
             }
           : {
               key: g.key,
+              project: null,
+              area: g.area,
               title: g.area?.title || t('area.untitled'),
               href: areaPath(g.area?.id ?? ''),
               tasks: items,
