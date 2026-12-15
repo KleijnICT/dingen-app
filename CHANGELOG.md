@@ -21,6 +21,17 @@
   Add row. The spec (§6.3) now also says what OK, Close, Escape and Enter do
   with the panel of a new task.
 
+### Fixed
+
+- A long project or area title is always shown in full. The member badges
+  now sit on their own line under the title instead of beside it, with "+N"
+  when more than three members can reach it. The title also grows a line
+  when the window gets narrower or the badges arrive after it, so its last
+  line is no longer cut off. In the sidebar a long project or area name
+  still ends in an ellipsis, but now shows in full as a tooltip, and the
+  arrow that folds an area no longer covers the end of the name. The rules
+  are in the spec (§4.1) for every app.
+
 ## 1.0.0-rc.2
 
 The second release candidate for 1.0.0, on 13 December 2026: a new app

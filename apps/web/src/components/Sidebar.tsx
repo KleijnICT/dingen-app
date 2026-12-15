@@ -143,6 +143,7 @@ function FullSidebar({ path, status, onToggleRail, onOpenSettings }: Omit<Props,
     <NavLink
       href={projectPath(p.id)}
       className="project"
+      title={p.title || t('project.untitled')}
       active={path === projectPath(p.id)}
       drop={{ type: 'project', project: p }}
       drag={{ type: 'project', project: p }}
@@ -219,6 +220,7 @@ function FullSidebar({ path, status, onToggleRail, onOpenSettings }: Omit<Props,
                   <NavLink
                     href={areaPath(area.id)}
                     className="area"
+                    title={area.title || t('area.untitled')}
                     active={path === areaPath(area.id)}
                     drop={{ type: 'area', area }}
                     drag={{ type: 'area', area }}

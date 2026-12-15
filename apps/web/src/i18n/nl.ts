@@ -539,6 +539,7 @@ export const nl: Messages = {
   'connect.gone': 'Dit verzoek is verlopen of al beantwoord. Begin opnieuw vanuit de app.',
   'connect.toApp': 'Naar Dingen',
   'members.title': 'Leden',
+  'members.more': '{n} meer: {names}',
   'members.you': '{name} (jij)',
   'members.via': 'via {scope}',
   'members.level': 'Niveau',

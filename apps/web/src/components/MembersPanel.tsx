@@ -15,6 +15,7 @@ import {
 } from '../agents.js'
 import { errorText } from '../api.js'
 import { useT } from '../i18n/index.js'
+import { memberBadges } from '../memberBadges.js'
 import { useWorkspace } from '../store/context.js'
 import { useScopeLabel } from './AgentSettings.js'
 import { MemberAvatar, useMembers } from './MemberAvatar.js'
@@ -51,17 +52,33 @@ export function useAccess(type: AccessType, id: string): Access {
   return { entries, reload }
 }
 
-/** Small avatars next to the title, only when at least one agent can reach the place. */
+/**
+ * Small avatars on their own line under the title, only when at least one
+ * agent can reach the place. At most three places; above that the last one
+ * is "+N" (spec §4.1). The full list is in the Members panel.
+ */
 export function MemberAvatars({ entries }: { entries: AccessEntry[] }) {
   const t = useT()
   const { byId } = useMembers()
   if (!entries.some((e) => e.member.startsWith('agent:'))) return null
+  const { shown, more } = memberBadges(entries.length)
+  const hidden = entries.slice(shown).map((e) => byId(e.member)?.name ?? e.member)
   return (
-    <span className="member-stack" title={t('members.title')}>
-      {entries.map((e) => (
+    <div className="member-stack" title={t('members.title')}>
+      {entries.slice(0, shown).map((e) => (
         <MemberAvatar key={e.member} member={byId(e.member)} fallbackId={e.member} size={22} />
       ))}
-    </span>
+      {more > 0 && (
+        <span
+          className="member-more"
+          role="img"
+          title={hidden.join(', ')}
+          aria-label={t('members.more', { n: more, names: hidden.join(', ') })}
+        >
+          +{more}
+        </span>
+      )}
+    </div>
   )
 }
 
