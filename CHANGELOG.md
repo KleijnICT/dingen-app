@@ -16,6 +16,11 @@
 
 ### Changed
 
+- A task made with New task (or the key N) opens with Notes, When and List
+  ready to fill in, instead of all folded away; the other fields stay in the
+  Add row. The spec (§6.3) now also says what OK, Close, Escape and Enter do
+  with the panel of a new task.
+
 - In Today grouped by project, and in Anytime and Someday, a project's
   group heading shows its progress circle and an area's group heading its
   icon in its colour, as in the sidebar, instead of only the name. The rule

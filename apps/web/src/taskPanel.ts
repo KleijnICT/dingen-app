@@ -170,6 +170,21 @@ export const OPTIONAL_FIELDS: readonly OptionalField[] = [
   'assignee',
 ]
 
+/**
+ * The fields that are open on a task just created with New task (or N), even
+ * while empty, so they can be filled in right away (spec §6.3). The rest
+ * waits in the Add row. Quick entry from outside the app is not this.
+ */
+export const NEW_TASK_FIELDS: readonly OptionalField[] = ['notes', 'when', 'list']
+
+/** The fields kept open without a value: the ones just added, plus the new-task set. */
+export function openFields(
+  added: readonly OptionalField[],
+  isNew: boolean,
+): readonly OptionalField[] {
+  return isNew ? [...new Set([...added, ...NEW_TASK_FIELDS])] : added
+}
+
 /** The parts of the panel; each but the notes opens with a heading and a hairline. */
 export type PanelSection = 'notes' | 'checklist' | 'planning' | 'organization'
 
