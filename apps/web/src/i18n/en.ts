@@ -545,6 +545,7 @@ export const en = {
   'connect.gone': 'This request has expired or was already answered. Start again from the app.',
   'connect.toApp': 'Go to Dingen',
   'members.title': 'Members',
+  'members.more': '{n} more: {names}',
   'members.you': '{name} (you)',
   'members.via': 'via {scope}',
   'members.level': 'Level',

@@ -14,6 +14,14 @@
   Manage on Everything, the same as the server already required for these
   changes. The sync protocol stays 4.
 
+### Fixed
+
+- A long project or area title is always shown in full. The member badges
+  now sit on their own line under the title instead of beside it, with "+N"
+  when more than three members can reach it. The title also grows a line
+  when the window gets narrower or the badges arrive after it, so its last
+  line is no longer cut off. The rule is in the spec (§4.1) for every app.
+
 ## 1.0.0-rc.2
 
 The second release candidate for 1.0.0, on 13 December 2026: a new app
