@@ -128,6 +128,12 @@ as small badges. On every client and at every width:
   "+N" instead, where N is the number not shown (four members: two badges
   and "+2"). The full list is in the Members panel.
 
+In the sidebar, a project or area name stays on one line and is cut off
+with an ellipsis when it does not fit; the sidebar does not grow for it. The full name is
+then available as a tooltip (or the platform's equivalent), and nothing at
+the end of the row, such as the arrow that folds an area or a count, covers
+the name: the name ends before it.
+
 ## 5. heading
 
 A divider within a project.

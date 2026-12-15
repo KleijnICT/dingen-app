@@ -2348,6 +2348,10 @@ button.link.danger {
 .drawer .area-row .area-toggle {
   opacity: 1;
 }
+/* Room for the fold arrow, so it never sits on the end of a long name (spec §4.1). */
+.area-row:has(.area-toggle) > .nav-item {
+  padding-right: calc(var(--control-sm) + var(--space-1) + var(--space-1));
+}
 @media (prefers-reduced-motion: reduce) {
   .drawer,
   .drawer-host.open .drawer,
