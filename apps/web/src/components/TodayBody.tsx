@@ -1,17 +1,21 @@
-import { type Task, views } from '@dingen/core'
+import { type Area, type Project, type Task, views } from '@dingen/core'
 import { useDndContext } from '@dnd-kit/core'
 import type { ReactNode } from 'react'
 import { showsEvening, todaySections, totalText } from '../dayparts.js'
 import type { TaskGroupInfo } from '../dnd.js'
 import { useLocale, useT } from '../i18n/index.js'
-import { navigate } from '../router.js'
 import type { MoveTarget } from '../taskActions.js'
 import { DayEvents } from './CalendarEvents.js'
+import { GroupHeading } from './GroupHeading.js'
 import { MoonIcon } from './Icons.js'
 
 /** A group of Today's tasks by project or area, as ListPage makes them. */
 export interface ContainerGroup {
   key: string
+  /** The project of a project group, else null. */
+  project: Project | null
+  /** The area of an area group, else null. */
+  area: Area | null
   title: string
   href: string
   tasks: Task[]
@@ -75,11 +79,7 @@ export function TodayBody({
     return groupByContainer([...items].sort(views.byOrder)).map((g) => (
       <div key={g.key} className="group">
         {g.key !== 'none' && (
-          <h3 className="group-title">
-            <button type="button" className="group-link" onClick={() => navigate(g.href)}>
-              {g.title}
-            </button>
-          </h3>
+          <GroupHeading project={g.project} area={g.area} title={g.title} href={g.href} level={3} />
         )}
         {group(`${slot}:${g.key}`, g.target, g.tasks, 'order', false, daypart)}
       </div>

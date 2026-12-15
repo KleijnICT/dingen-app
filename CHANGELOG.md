@@ -21,6 +21,11 @@
   Add row. The spec (§6.3) now also says what OK, Close, Escape and Enter do
   with the panel of a new task.
 
+- In Today grouped by project, and in Anytime and Someday, a project's
+  group heading shows its progress circle and an area's group heading its
+  icon in its colour, as in the sidebar, instead of only the name. The rule
+  is in the spec (§10.1) for every app.
+
 ### Fixed
 
 - A long project or area title is always shown in full. The member badges
