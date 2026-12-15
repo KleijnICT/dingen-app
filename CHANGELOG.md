@@ -14,6 +14,13 @@
   Manage on Everything, the same as the server already required for these
   changes. The sync protocol stays 4.
 
+### Changed
+
+- A task made with New task (or the key N) opens with Notes, When and List
+  ready to fill in, instead of all folded away; the other fields stay in the
+  Add row. The spec (§6.3) now also says what OK, Close, Escape and Enter do
+  with the panel of a new task.
+
 ## 1.0.0-rc.2
 
 The second release candidate for 1.0.0, on 13 December 2026: a new app

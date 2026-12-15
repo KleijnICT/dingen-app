@@ -236,6 +236,24 @@ Upcoming, per day: the calendar events of that day first, then the projects
 and the tasks. There are no groups within a day; an evening task carries the
 evening mark.
 
+### 6.3 A new task in the task panel
+
+A task made with the app's New task button (on the web also the key N)
+opens in the task panel with the title focused. Notes, When and List are
+open at once, even while empty, so they can be filled in straight away; the
+other fields (checklist, deadline, repeat, duration, tags, assignee and the
+like) stay folded away until the user adds them. This is not about quick
+entry or capturing from outside the app (§12).
+
+Leaving the panel:
+
+- OK, Close and Escape save the task and close the panel. The panel is not
+  cleared for another task.
+- Enter in the title of a task just created saves it and opens a new empty
+  task in the same place, for entering several in a row. Enter in an empty
+  title closes the panel.
+- A new task closed without a title, notes or checklist is deleted.
+
 ## 7. checklistItem
 
 A step within a task.

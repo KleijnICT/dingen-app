@@ -6,6 +6,8 @@ import {
   fieldValues,
   type KeyInput,
   listKeyAction,
+  NEW_TASK_FIELDS,
+  openFields,
   panelMode,
   rowClickAction,
   stillAdded,
@@ -328,5 +330,33 @@ describe('checklistProgress', () => {
       checklistProgress([{ done: true }, { done: false }, { done: false }, { done: false }]),
     ).toEqual({ done: 1, total: 4 })
     expect(checklistProgress([{ done: true }, { done: true }])).toEqual({ done: 2, total: 2 })
+  })
+})
+
+describe('a task just created with New task', () => {
+  const inbox = newTask({ title: '' })
+
+  it('opens Notes, When and List, empty and ready to fill in; the rest stays in Add', () => {
+    expect(NEW_TASK_FIELDS).toEqual(['notes', 'when', 'list'])
+    const layout = fieldLayout(inbox, openFields([], true), true)
+    expect(layout.shown).toEqual(['notes', 'when', 'list'])
+    expect(layout.addable).toEqual([
+      'checklist',
+      'deadline',
+      'repeat',
+      'duration',
+      'tags',
+      'assignee',
+    ])
+    expect(layout.sections).toEqual(['notes', 'planning', 'organization'])
+  })
+
+  it('keeps a field the user added on top of them, once', () => {
+    expect(openFields(['tags', 'when'], true)).toEqual(['tags', 'when', 'notes', 'list'])
+  })
+
+  it('opens nothing extra for a task that was not just created', () => {
+    expect(openFields(['tags'], false)).toEqual(['tags'])
+    expect(fieldLayout(inbox, openFields([], false), true).shown).toEqual([])
   })
 })
