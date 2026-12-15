@@ -35,6 +35,7 @@ import {
   fieldLayout,
   fieldValues,
   type OptionalField,
+  openFields,
   type PanelMode,
   panelMode,
   stillAdded,
@@ -300,7 +301,13 @@ function TaskEditor({ task, mode, headActions, onClose, onNext, onToggle, onOpen
   // The notes as typed count, so blurring them does not hide the field before they are saved.
   const extra = { checklist: checklistCount, notes }
   const keep = active && !added.includes(active) ? [...added, active] : added
-  const { shown, addable, sections } = fieldLayout(task, keep, canAssign, extra)
+  // A task just made with New task (onNext is set only then) opens with Notes, When and List.
+  const { shown, addable, sections } = fieldLayout(
+    task,
+    openFields(keep, onNext !== undefined),
+    canAssign,
+    extra,
+  )
   const values = fieldValues(task, extra)
   const has = (name: OptionalField) => shown.includes(name)
 
