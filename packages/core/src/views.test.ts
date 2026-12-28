@@ -169,7 +169,7 @@ describe('views', () => {
     it('Anytime zonder taken van Ooit-projecten', () => {
       const avail = views.available(tasks, projects)
       expect(
-        views.anytime(views.notInSomedayProject(avail, projects), TODAY).map((t) => t.title),
+        views.anytime(views.notInWaitingProject(avail, projects, TODAY), TODAY).map((t) => t.title),
       ).toEqual(['los', 'in p'])
       expect(views.today(avail, TODAY).map((t) => t.title)).toEqual(['in ooit, vandaag'])
     })

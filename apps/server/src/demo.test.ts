@@ -104,7 +104,7 @@ describe('demo set', () => {
     expect(inbox.length).toBeGreaterThanOrEqual(5)
     expect(inbox.length).toBeLessThanOrEqual(7)
 
-    const todayList = views.today(views.notInSomedayProject(live, ws.projects), today)
+    const todayList = views.today(views.notInWaitingProject(live, ws.projects, today), today)
     expect(todayList.filter((t) => t.daypart !== 'evening').length).toBeGreaterThanOrEqual(4)
     expect(todayList.filter((t) => t.daypart === 'evening').length).toBeGreaterThanOrEqual(2)
 

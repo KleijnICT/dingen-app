@@ -197,8 +197,10 @@ export function createMcpServer(client: DingenClient, options: McpServerOptions 
           inbox: views.inbox(available(ws)).length,
           today: views.today(available(ws), ws.today).length,
           upcoming: views.upcoming(available(ws), ws.today).length,
-          anytime: views.anytime(views.notInSomedayProject(available(ws), ws.projects), ws.today)
-            .length,
+          anytime: views.anytime(
+            views.notInWaitingProject(available(ws), ws.projects, ws.today),
+            ws.today,
+          ).length,
           someday: views.someday(available(ws)).length,
         },
         areas: views.openAreas(ws.areas).map((a) => ({
@@ -1009,7 +1011,7 @@ function listTasks(ws: Snapshot, list: z.infer<typeof ListName>): Task[] {
     case 'upcoming':
       return views.upcoming(avail, ws.today)
     case 'anytime':
-      return views.anytime(views.notInSomedayProject(avail, ws.projects), ws.today)
+      return views.anytime(views.notInWaitingProject(avail, ws.projects, ws.today), ws.today)
     case 'someday':
       return views.someday(avail)
     case 'logbook':

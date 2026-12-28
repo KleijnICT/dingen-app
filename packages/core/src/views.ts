@@ -58,10 +58,27 @@ export function available(tasks: Task[], projects: Project[]): Task[] {
   return tasks.filter((t) => t.projectId === null || open.has(t.projectId))
 }
 
-/** Taken van projecten die niet op Ooit staan; voor Anytime. */
-export function notInSomedayProject(tasks: Task[], projects: Project[]): Task[] {
-  const someday = new Set(projects.filter(isSomeday).map((p) => p.id))
-  return tasks.filter((t) => t.projectId === null || !someday.has(t.projectId))
+/**
+ * A project that waits: on Someday, or planned for a date after `today`. Its date is not copied
+ * to its tasks; the project itself is in Upcoming, and its tasks are not available yet.
+ */
+export function isWaitingProject(project: Project, today: CalendarDate): boolean {
+  if (!isOpen(project)) return false
+  if (project.when.kind === 'someday') return true
+  return project.when.kind === 'date' && project.when.date > today
+}
+
+/**
+ * For Anytime: tasks that are not in a waiting project (on Someday or planned for a later date).
+ * A task of such a project with its own date or deadline is still in Today or Upcoming.
+ */
+export function notInWaitingProject(
+  tasks: Task[],
+  projects: Project[],
+  today: CalendarDate,
+): Task[] {
+  const waiting = new Set(projects.filter((p) => isWaitingProject(p, today)).map((p) => p.id))
+  return tasks.filter((t) => t.projectId === null || !waiting.has(t.projectId))
 }
 
 /** Taken van een project, zonder templates. */

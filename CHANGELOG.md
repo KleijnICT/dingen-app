@@ -16,6 +16,16 @@
 
 ### Changed
 
+- A project planned for a later date now holds back its tasks, as in
+  Things: until the project's date comes, its tasks without their own date
+  are not in Anytime (as was already so for a project on Someday), and the
+  project itself shows as one row in Upcoming. From its date on the project
+  is in Today and its tasks are back in Anytime. The project's date is never
+  copied to its tasks, and a task with its own date or deadline stays in
+  Today or Upcoming. MCP `list_tasks` with list `anytime` follows the same
+  rule. The rule is in the spec (§4.2, §10) for every app; the conformance
+  set is version 8, with four new cases in `views.json`.
+
 - A task made with New task (or the key N) opens with Notes, When and List
   ready to fill in, instead of all folded away; the other fields stay in the
   Add row. The spec (§6.3) now also says what OK, Close, Escape and Enter do

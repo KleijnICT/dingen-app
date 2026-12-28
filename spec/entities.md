@@ -134,6 +134,26 @@ then available as a tooltip (or the platform's equivalent), and nothing at
 the end of the row, such as the arrow that folds an area or a count, covers
 the name: the name ends before it.
 
+### 4.2 A project planned for a date
+
+A project can be planned like a task: `when` is a date, Someday or
+`anytime`. The project's `when` is **not copied to its tasks**; each task
+keeps its own `when` and deadline. What the project's date does (as in
+Things):
+
+- While the date is in the future, the project is one row in Upcoming on its
+  date, and its tasks are not available yet: its `anytime` tasks are not in
+  Anytime (§10).
+- From that date on (the date is today or earlier) the project is one row in
+  Today (§6.2), and its `anytime` tasks are in Anytime again. The tasks
+  themselves do not come into Today; only the project row does.
+- A task of the project with its own date or deadline is in Today or
+  Upcoming by that date or deadline, whatever the project's date.
+- A project on Someday works the same as one with a future date, without an
+  end: its `anytime` tasks are not in Anytime.
+
+Conformance: `views` / `lists`, the cases "a project planned for a date".
+
 ## 5. heading
 
 A divider within a project.
@@ -232,7 +252,7 @@ Today, top to bottom:
    (all-day events and middle days first, then by time). Events are not
    spread over parts of the day, and an evening event is not in This
    Evening.
-2. The projects planned for today.
+2. The projects planned for today or an earlier day (§4.2).
 3. The tasks of the day in their Today order: every task of Today that does
    not read as `evening`.
 4. One section "This Evening" with the tasks that read as `evening`, in
@@ -472,17 +492,22 @@ replica as the ones before it left it, and sends all changes as one batch:
 rules and orders are in `conformance/README.md` under "views" and pinned by
 `conformance/views.json`.
 
-| List     | Open tasks that                                               |
-| -------- | ------------------------------------------------------------- |
-| Inbox    | have no project and no area.                                  |
-| Today    | have a date today or earlier, or a deadline today or earlier. |
-| Upcoming | are not in Today and have a date or a deadline in the future. |
-| Anytime  | are `anytime`, not in Today, and not in a project on Someday. |
-| Someday  | are `someday`.                                                |
-| Logbook  | are completed or canceled (not open).                         |
+| List     | Open tasks that                                                                     |
+| -------- | ----------------------------------------------------------------------------------- |
+| Inbox    | have no project and no area.                                                        |
+| Today    | have a date today or earlier, or a deadline today or earlier.                       |
+| Upcoming | are not in Today and have a date or a deadline in the future.                       |
+| Anytime  | are `anytime`, not in Today, and not in a project on Someday or with a future date. |
+| Someday  | are `someday`.                                                                      |
+| Logbook  | are completed or canceled (not open).                                               |
 
 Templates and deleted tasks are in no list. Tasks of a project that is
 completed, canceled or deleted are only in the Logbook.
+
+A project's date is not copied to its tasks. A project on Someday or with a
+date in the future holds its `anytime` tasks back from Anytime until its date
+comes; its tasks with their own date or deadline are in Today and Upcoming as
+usual (§4.2).
 
 ### 10.1 Groups by project or area on screen
 
