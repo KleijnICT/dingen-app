@@ -11,9 +11,14 @@
   gets no `owner` from an older server counts the personal space and the
   spaces where the user has Manage as owned.
 - A copy linked to another account on the same server gets its new ids
-  only in the file it sends, and keeps them for a retry, so a failed link
-  leaves the data on the device exactly as it was (spec/standalone.md
-  §5.4).
+  only in the file it sends, so a failed link leaves the data on the device
+  exactly as it was. It keeps those ids per account until a link succeeds,
+  so a link that reached the server without an answer is not doubled by
+  the next one; an account that holds only the device's own data is merged
+  without asking (spec/standalone.md §5.4, §6).
+- Text shared to the Android app, or to the Apple share extension, on a
+  fresh install becomes an Inbox task once the user has chosen a profile
+  (spec/standalone.md §8).
 
 - The native apps can be used without a server. The design is in the spec
   (`spec/standalone.md`), decided on 28 December 2026 and part of 1.0.0 for
