@@ -1,13 +1,10 @@
 # Dingen without a server (stand-alone)
 
-**Status: design, not decided.** This file describes how the native apps
-(Linux, Android, Apple) work without a server, and how they move to a
-server later. Nothing here is built yet. Section 10 lists the decisions
-Martien still has to take; until then the rules below follow the advice
-given there.
+**Status: decided** (Martien, 28 December 2026). Part of 1.0.0 for the
+native apps: Linux, Android and Apple. 1.0.0 waits for it, with an rc.5 on
+the way.
 
-The words "must", "must not" and "may" are normative once this file is
-decided.
+The words "must", "must not" and "may" are normative.
 
 ## Contents
 
@@ -17,40 +14,44 @@ decided.
 4. [A back-up in a file](#4-a-back-up-in-a-file)
 5. [Linking to a server](#5-linking-to-a-server)
 6. [When the account already has data](#6-when-the-account-already-has-data)
-7. [Leaving a server](#7-leaving-a-server)
+7. [Signing out with a copy](#7-signing-out-with-a-copy)
 8. [Capturing from outside the app](#8-capturing-from-outside-the-app)
 9. [Conformance](#9-conformance)
-10. [Open decisions](#10-open-decisions)
+10. [Decisions](#10-decisions)
+11. [Build order](#11-build-order)
+12. [Checklist per app, with the texts](#12-checklist-per-app-with-the-texts)
 
 ## 1. What stand-alone is
 
 A native app can be used **without a server**. The user's data then lives
 only in the app's replica on the device. A server is needed only to sync
-between devices, to share, and for what only a server can do (section 3).
+between devices and for what only a server does (section 3).
 
-- It is for the native apps: Linux (with the `dingen` command and the
-  Omarchy plugin), Android, and the Apple apps. A terminal app built on the
-  shared core `dingen-core` can do the same.
-- **The web app is not part of this.** It is served by a server and needs
-  that server for everything: its replica is a cache of the account, not a
-  store of its own. A server installed for one person (also the Home
-  Assistant add-on) is still a server.
-- Stand-alone is a way to start, not a separate product: the data, the
-  rules in [entities.md](entities.md) and the conformance set are the same.
-  A stand-alone replica can later be linked to an account (section 5), and
-  an account can be left with a copy (section 7).
+- **For the native apps.** Linux (with the `dingen` command and the
+  Omarchy plugin), Android and the Apple apps must offer it. A terminal app
+  built on the shared core `dingen-core` may offer it.
+- **Part of feature set 1.0.** A native app that carries 1.0 does
+  everything in this file. The server and the web app carry 1.0 without
+  it: they are the server. The web app is served by a server and needs that
+  server for everything; its replica is a cache of the account, not a store
+  of its own. A server installed for one person, also the Home Assistant
+  add-on, is still a server.
+- **Not a separate product.** The data, the rules in
+  [entities.md](entities.md) and the conformance set are the same. A
+  stand-alone replica can be linked to an account later (section 5), and an
+  account can be left with a copy (section 7).
 
 ## 2. Starting without a server
 
 ### 2.1 The first screen
 
-The first screen, where the user now enters a server address, also offers
-**Use without a server** ("Gebruik zonder server"). Choosing it makes a
-local profile (2.2) and opens the app at once, with an empty Inbox. No name,
-address or password is asked.
+The first screen, where the user enters a server address, also offers
+**Use without a server** (texts in 12.1). Choosing it makes a local profile
+(2.2) and opens the app at once, with an empty Inbox. No name, address or
+password is asked.
 
 Settings then show "No server" in place of the account, with **Link to a
-server** (section 5) and the back-up actions (section 4).
+server** (section 5), and Export and Import (section 4).
 
 ### 2.2 The local profile
 
@@ -59,380 +60,433 @@ A local profile stands in for the account. It holds:
 | What                 | Value                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Local user id        | A ULID made on the device (protocol.md §2.1). It names the profile and its replica on the device. It is never written into an entity and never sent. |
-| Local personal space | A ULID made on the device, the `spaceId` of every record (protocol.md §8.1). It plays the part of the personal space; there are no other spaces.     |
+| Local personal space | A ULID made on the device: the `spaceId` of every record (protocol.md §8.1). It plays the part of the personal space; there are no other spaces.     |
 | Client id            | Made as for any replica (protocol.md §2.2), once per replica.                                                                                        |
-| Records              | Per `(entityType, id)`: `data`, `fieldTs` and `spaceId`, exactly as a synced replica keeps them (protocol.md §8.1), tombstones included.             |
-| "New in Today" day   | The day the banner was last dismissed, kept on the device (api.md §3.4, rule 1). There is no account to send it to.                                  |
+| Records              | Per `(entityType, id)`: `data`, `fieldTs` and `spaceId`, as a synced replica keeps them (protocol.md §8.1), tombstones included.                     |
+| "New in Today" day   | The day the banner was last dismissed, kept on the device (api.md §3.4, rule 1).                                                                     |
+| Linked before        | `false`, or the server and user a copy came from (section 7).                                                                                        |
 
-There is no session, no cursor and no server address.
+There is no session, no cursor and no server address. Profiles follow the
+rule of protocol.md §8.9: one replica per profile, and a client id per
+replica.
 
 ### 2.3 What the replica keeps, so that linking works later
 
 Every edit is made as with a server: a change with a ULID, the fields, and
 `ts = clock.now()` (protocol.md §8.3), applied to the record with "last
-writer wins" per field. So every field of every record carries its HLC
-timestamp in `fieldTs`, from the first edit on. That state is all that
-linking needs (section 5): it carries every field with its own timestamp,
-so a field changed on the device and on the server merges the same way as
-in sync.
+writer wins" per field. So every field of every record has its HLC
+timestamp in `fieldTs` from the first edit on. That state is all a link
+needs (section 5).
 
-- **The full state is the source, not a queue.** A client need not keep
-  the changes themselves. A client whose replica code always queues changes
-  may keep doing that without sending them; the queue is dropped after a
-  successful link, because every queued change is already in the records.
+- **The state is the source, not a queue.** A client need not keep the
+  changes. A client whose replica code always queues changes may keep doing
+  so without sending them; it drops the queue after a successful link,
+  because every queued change is already in the records.
 - **Tombstones are kept.** A deleted entity stays as a record with
-  `deleted: true`, as in sync. It matters only for a replica that was ever
-  linked (section 7); see 5.3.
+  `deleted: true`, as in sync. They are sent only by a replica that was
+  linked before (5.3).
 - **The clock** works as with a server (protocol.md §3): at start-up the
   client calls `receive` for every `fieldTs` value.
-- Server-made ids and member ids do not occur: no change carries an author,
-  and `assigneeId` stays `null` (section 3).
+- No change carries an author, and `assigneeId` stays `null` (section 3).
 
 ## 3. What works without a server
 
 Everything the app does with the replica works stand-alone: the lists,
 areas, projects, headings, tasks, checklists, tags, repeats, dayparts,
 durations, review, search, Today, Upcoming, the Logbook list, undo, sounds,
-capturing (section 8) and reminders. Reminders were already planned on the
+capturing (section 8) and reminders, which were already planned on the
 device (api.md §3.5).
 
 The table goes through every endpoint of [api.md](api.md) and of
-protocol.md §7, §10 and §11.
+protocol.md §7, §10 and §11:
 
-- **Local**: works the same without a server, on the device.
-- **Gone**: not offered stand-alone, and not missed by the data.
-- **Server**: needs a server. The app shows it as "needs a server", with
-  Link to a server, or leaves it out.
+- **Local**: works the same, on the device.
+- **Hidden**: not shown until a server is linked.
+- **Gone**: does not apply without a server, and the data does not miss it.
 
-| Endpoint or function                                                      | Stand-alone | How                                                                                                                                                  |
-| ------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sync: pull, push, snapshot (protocol.md §7)                               | Gone        | The replica is the only copy. Edits are applied locally only (2.3).                                                                                  |
-| Review (api.md §2.1)                                                      | Local       | It needs no endpoint: `reviewedAt` and `reviewEvery` are fields; the conformance suite `review`.                                                     |
-| Calendars and events (§2.2)                                               | Server      | The server fetches and expands the ICS feeds. Stand-alone shows no events (decision 10.8). Calendars are not in an export, so linking loses nothing. |
-| Signing in, two-step, sessions, logout (protocol.md §10, api.md §3.3)     | Gone        | There is no account. Link to a server (section 5) uses them.                                                                                         |
-| `GET /api/auth/me`, the account (§3.1)                                    | Gone        | Settings show "No server". `isAdmin`, `twoStep` and the like do not apply.                                                                           |
-| Password (§3.2)                                                           | Gone        |                                                                                                                                                      |
-| "New in Today" (§3.4)                                                     | Local       | The day is kept on the device (2.2). On linking it is sent as in api.md §3.4, rule 2.                                                                |
-| Reminders on this device (§3.5)                                           | Local       | Planned from the replica, as now (the conformance suite `reminders`).                                                                                |
-| Tags (§3.6)                                                               | Local       | Synced entities; the tree and name rules are the conformance suite `tag-tree`. Titles are normalized by the client (protocol.md §9.2).               |
-| About, health (§3.7, protocol.md §11.1)                                   | Local       | About shows the app version and "No server".                                                                                                         |
-| Agents and MCP (§4.1)                                                     | Server      | An agent works against a server. The Agents settings and the Members panel are not shown.                                                            |
-| Members and access (§4.2, protocol.md §11.2–11.3)                         | Gone        | There is only the user. Assigning a task is not offered; `assigneeId` stays `null`.                                                                  |
-| Activity (§4.3)                                                           | Server      | The activity log is kept by the server. The Logbook list (completed and canceled tasks) is local and stays.                                          |
-| Creating an account, invitations, forgotten password (§5.1, §5.2, §5.5)   | Gone        | Used only while linking (section 5).                                                                                                                 |
-| Demo accounts (§5.3)                                                      | Gone        |                                                                                                                                                      |
-| Administration: registration mode, users, back-ups, mail (§5.4, §5.6–5.8) | Gone        | They belong to a server. The server's back-ups are SQLite files of the server; a local back-up is a file in the export format (section 4).           |
-| Export (§5.9)                                                             | Local       | The app writes the same file itself (section 4).                                                                                                     |
-| Import (§5.10)                                                            | Local       | The app reads the same file itself (section 4).                                                                                                      |
-| Importers: TickTick, Todoist, CSV (§5.11)                                 | Server      | `dingen-import` writes with an agent token. Stand-alone, a user imports after linking, or in a later version of the app (decision 10.13).            |
-| Web push (§6)                                                             | Gone        | The web app only.                                                                                                                                    |
-| `GET /api/members`, assignee names                                        | Gone        | Only the user exists.                                                                                                                                |
+| Endpoint or function                                                    | Stand-alone | How                                                                                                                                                 |
+| ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sync: pull, push, snapshot (protocol.md §7)                             | Gone        | The replica is the only copy. Edits are applied locally (2.3).                                                                                      |
+| Review (api.md §2.1)                                                    | Local       | No endpoint: `reviewedAt` and `reviewEvery` are fields; the conformance suite `review`.                                                             |
+| Calendars and events (§2.2)                                             | Hidden      | The server fetches and expands the ICS feeds. Settings, Today and Upcoming show no calendars until a server is linked. Calendars are not in a file. |
+| Signing in, two-step, sessions, logout (protocol.md §10, api.md §3.3)   | Gone        | There is no account. Linking (section 5) uses them.                                                                                                 |
+| `GET /api/auth/me`, the account (§3.1)                                  | Gone        | Settings show "No server" (12.2).                                                                                                                   |
+| Password (§3.2)                                                         | Gone        |                                                                                                                                                     |
+| "New in Today" (§3.4)                                                   | Local       | The day is kept on the device (2.2). Linking sends it (5.3, step 5).                                                                                |
+| Reminders on this device (§3.5)                                         | Local       | Planned from the replica, as now (the conformance suite `reminders`).                                                                               |
+| Tags (§3.6)                                                             | Local       | Synced entities; the conformance suite `tag-tree`. The client normalizes titles itself (protocol.md §9.2).                                          |
+| About, health (§3.7, protocol.md §11.1)                                 | Local       | About shows the app version and "No server".                                                                                                        |
+| Agents and MCP (§4.1)                                                   | Hidden      | An agent works against a server. The Agents settings are not shown.                                                                                 |
+| Members and access (§4.2, protocol.md §11.2–11.3)                       | Hidden      | The Members panel and assigning a task are not shown; `assigneeId` stays `null`.                                                                    |
+| Activity (§4.3)                                                         | Hidden      | The activity log is kept by the server. The Logbook list (completed and canceled tasks) is local and stays.                                         |
+| Creating an account, invitations, forgotten password (§5.1, §5.2, §5.5) | Gone        | Used only while linking (section 5).                                                                                                                |
+| Demo accounts (§5.3)                                                    | Gone        |                                                                                                                                                     |
+| Administration: registration, users, back-ups, mail (§5.4, §5.6–5.8)    | Gone        | They belong to a server. A server's back-ups are SQLite files of the server; a back-up of the app is a file in the export format (section 4).       |
+| Export (§5.9)                                                           | Local       | The app writes the file itself (4.1).                                                                                                               |
+| Import (§5.10)                                                          | Local       | The app reads the file itself (4.2).                                                                                                                |
+| Importers: TickTick, Todoist, CSV (§5.11)                               | Gone        | `dingen-import` writes with an agent token, so it needs a server: import after linking.                                                             |
+| Web push (§6)                                                           | Gone        | The web app only.                                                                                                                                   |
 
 ## 4. A back-up in a file
 
-A stand-alone app (and a linked one too) can **export** its data to a file
-and **import** a file, without a server. The file is exactly the export
-format of api.md §5.9 (`"format": "dingen-export"`, version 3), so a file
-from a server can be imported in a stand-alone app and the other way round.
+The app can **export** its data to a file and **import** a file, without a
+server. The file is exactly the export format of api.md §5.9 (`"format":
+"dingen-export"`, version 3), so a file from a server can be imported in a
+stand-alone app and the other way round.
 
 ### 4.1 Export
 
-The app writes what `GET /api/export` would write for this replica:
+The app writes what `GET /api/export` would write for this replica
+(conformance: `backup` / `exportFile`):
 
-- `appVersion`: the app's own version.
-- `spaces`: one entry, `{ "id": <local personal space>, "kind": "personal" }`.
-  A linked replica writes its personal space and the shared spaces the user
-  owns, as the server does.
-- `entities`: the live (not deleted) records, per type in the order of
-  api.md §5.9, each sorted by id, with `data` and `fieldTs` as in the
-  replica.
+- `appVersion`: the app's own version; `exportedAt`: now.
+- `spaces`: stand-alone, one entry, `{ "id": <local personal space>,
+"kind": "personal" }`. A linked replica writes its personal space and the
+  shared spaces the user owns, the personal space first.
+- `entities`: the live (not deleted) records of those spaces, per type in
+  the order of api.md §5.9, each sorted by id, with `data` and `fieldTs` as
+  in the replica.
 
-The file name is `dingen-export-<YYYY-MM-DD>.json`. Where the file goes is
-up to the platform (a save dialog, the share sheet, a folder).
+The file name is `dingen-export-<YYYY-MM-DD>.json`. Where it goes is up to
+the platform (a save dialog, the share sheet, a folder). A linked app may
+export locally the same way, also offline.
 
 ### 4.2 Import
 
-The app reads a file into its replica with the rules of api.md §5.10, on
-the device:
+**Stand-alone**, the app reads a file into its replica (conformance:
+`backup` / `importFile`). A **linked** app sends the file to its server
+instead (`POST /api/import`, api.md §5.10) and syncs: the server's import
+places records in spaces and tells other devices.
 
-- The whole file is checked first, with the same checks as the server. A
-  file with a problem changes nothing, and the app says what is wrong.
-- Format version 3 is read. Versions 1 and 2 (files from before
-  1.0.0-beta.1) are refused with a message to import them on a server
-  (decision 10.9).
-- Every record is merged field by field: a field from the file is taken
-  when its timestamp is higher than the one in the replica (protocol.md
-  §4.3), or when the replica does not have the record. Applying the same
-  file twice changes nothing.
-- Every space in the file maps to the local personal space: stand-alone
-  there is only one space.
-- Afterwards, tags with the same name under the same parent become one tag,
-  as on the server: the oldest (`createdAt`) stays, tasks and projects
-  point to it, the children of the others move under it, and the others
-  are deleted.
-- Every field the import writes is a local edit with the timestamp from the
-  file (no new timestamp), so a later link (section 5) carries it with its
-  own time.
-
-The app then shows how many records were created, updated and left
-unchanged, as in the server's answer.
+- **The whole file is checked first**, with the server's checks: format
+  `dingen-export`; version 3; space ids once each and at most one personal
+  space; per record `data.id` equal to `id`, a valid entity with no unknown
+  field, a timestamp in `fieldTs` for every field but `id`, no id twice per
+  type, and a `spaceId` that is in `spaces`. A file with any problem changes
+  nothing, and the app says what is wrong (12.3).
+- **Only version 3.** Versions 1 and 2 (files from before 1.0.0-beta.1)
+  are refused with a message to import them on a server.
+- **Field by field.** A field from the file is taken when the replica does
+  not have the record, or has no timestamp for that field, or has a lower
+  one. Applying the same file twice changes nothing. Tag titles from the
+  file are normalized (protocol.md §9.2) and keep their timestamp.
+- **One space.** Every new record gets the local personal space, whatever
+  space the file names. A record the replica has keeps its space.
+- **Tags with the same name become one**, as on the server: among the live
+  tags with the same normalized title under the same parent (after
+  merging parents), the oldest (`createdAt`, then id) stays. Tasks and
+  projects point to it, the children of the others move under it, and the
+  others are deleted. These are edits of the app: the client first calls
+  `receive` for every timestamp of the file, then stamps each edit with
+  `clock.now()`. The order of the edits: changed tags by id, then projects
+  and tasks whose `tagIds` change (projects first, each by id), then the
+  deleted tags by id.
+- **Counts** per type, as in the server's answer: `created` (a record the
+  replica did not have), `updated` (at least one field taken),
+  `unchanged`; `skipped` is always 0. The tag edits are not counted.
 
 ## 5. Linking to a server
 
 **Link to a server** moves the local data to an account. Afterwards the
-app works as a normal synced client of that account.
+app is a normal synced client of that account.
 
 ### 5.1 What the user does
 
 1. Enter the server address, as on the first screen.
 2. Sign in, with two-step verification where it is on, or create an
-   account, as the server allows (`GET /api/auth/status`, protocol.md
-   §10.5). These are the existing endpoints; nothing new is needed on the
-   server.
-3. When the account already has data, choose what happens (section 6).
-4. Wait for the link to finish. During the link the app does not take
-   edits; it takes a few seconds.
+   account where the server allows it (`GET /api/auth/status`,
+   protocol.md §10.5). These are the existing endpoints; the server needs
+   nothing new.
+3. When the account already has data, choose (section 6).
+4. Wait while the app links. It takes edits again when it is done.
 
-### 5.2 Two ways to bring the data over
+### 5.2 Through import
 
-**A. Through import (advised).** The app builds an export file from its
-replica (section 4, plus tombstones where 5.3 says so) and sends it with
-`POST /api/import?mode=merge` (api.md §5.10).
+The app builds a file from its replica (`backup` / `linkFile`) and sends it
+with `POST /api/import?mode=merge` (api.md §5.10). The server merges every
+field with its own timestamp, maps the file's `personal` space to the
+account's personal space, merges tags with the same name, and does all of
+it in **one transaction**. It turns every record into changes with ids made
+from the record and the timestamp, so sending the same file again only
+answers `unchanged`. Other devices of the account get the data through the
+normal pull. The server takes tombstones in the file; its tests pin that.
 
-- For: it exists and is tested. The server merges field by field with the
-  file's timestamps, maps the `personal` space to the account's own
-  personal space, merges tags with the same name, and does it in **one
-  transaction**: the link happened completely or not at all. Every record
-  becomes changes with **deterministic ids**, so sending the same file
-  again changes nothing (checked: a second import answers only
-  `unchanged`). Other devices of the account get the data through the
-  normal pull. Each app needs only the export of section 4, which it has
-  for back-ups anyway.
-- Against: a file is at most **50 MB**, which is tens of thousands of
-  tasks. The server's own export never writes tombstones; the import takes
-  them (checked), but that is not pinned in the contract yet. The import
-  needs `everything:manage`, which a signed-in user has.
+A file is at most 50 MB, which is tens of thousands of tasks. An app that
+gets 413 `too_large` says so (12.3); the user can archive and delete old
+completed tasks and try again.
 
-**B. Through the sync push of the local replica.** The app keeps its
-replica, turns its state (or its kept queue) into changes, and pushes them
-(protocol.md §7.3).
+(The sync push of the local replica was the other way. It was not chosen:
+every app would have to send complete creates per group of timestamps,
+order them by reference, make change ids that stay the same on a retry,
+and merge tags itself, and a link cut off between two batches would leave
+part of the data in the account.)
 
-- For: no file limit. It is the same path as daily sync, and the replica
-  stays the same replica: it gets a session and a cursor and goes on.
-- Against: much more work in every app.
-  - A create must be a complete entity, so per record the app has to send
-    the fields grouped by timestamp, in the right order.
-  - Containers must come before what refers to them: tags, areas, projects,
-    headings, templates, tasks, checklist items.
-  - The app has to make change ids that stay the same when it retries.
-  - A push is atomic only per batch of 1000. An interrupted link leaves part
-    of the data on the server, and other devices see that part.
-  - A push does not merge tags with the same name (protocol.md §9.2 only
-    normalizes the title). The app would have to pull the account first
-    and merge the tags itself, and that would need conformance cases of
-    its own.
-  - A local `spaceId` must never be sent: the server refuses a `spaceId`
-    the user cannot write in, with 403 `space_access`.
+### 5.3 The link, step by step
 
-The rest of this file assumes **A** (decision 10.1).
+The app keeps a **link state** on the device, next to the local replica:
+`{ server, userId, phase }`. It writes it before each step and removes it
+at the end.
 
-### 5.3 The link, step by step (variant A)
-
-The app keeps a small **link state** on the device, next to the replica:
-`{ server, userId, phase }`. It is written before each step and removed at
-the end.
-
-1. **Sign in** (5.1). Store the link state with `phase: "signed-in"`.
+1. **Sign in** (5.1). Write `phase: "signed-in"`.
 2. **Look at the account.** Make a new, empty replica for this user (one
-   replica per user, protocol.md §8.9) and run a pull with the empty cursor
-   `{}` into it. If the account has any live entity, ask the user
-   (section 6). The local replica is not touched.
-3. **Safety copy.** Write an export of the local replica (section 4) to the
+   replica per user, protocol.md §8.9) and pull into it with the empty
+   cursor `{}`. If the account has any live entity, ask (section 6). The
+   local replica is not touched.
+3. **Safety copy.** Write an export of the local replica (4.1) to the
    device's back-up place. Keep it until the user removes it.
-4. **Import.** Store `phase: "importing"`. Build the file from the local
-   replica:
-   - the live records, plus the tombstones when the replica was ever linked
-     (section 7); a replica that was always stand-alone leaves them out,
-     because those entities never existed anywhere else (decision 10.5);
+4. **Import.** Write `phase: "importing"`. Build the link file from the
+   local replica as it is now:
+   - the live records, plus the tombstones when the profile was linked
+     before (section 7); a profile that was always stand-alone leaves them
+     out, because those entities never existed anywhere else;
    - `spaces`: `[{ "id": <local personal space>, "kind": "personal" }]`.
 
    Send it with `POST /api/import?mode=merge`.
 
-5. **Switch.** On 200, store `phase: "switching"`.
-   - Send the local "New in Today" day with `POST /api/auth/today-seen`.
-     The server keeps the later day.
-   - Run a sync round on the new replica (step 2). It now holds the account
-     with the local data in it.
-   - Open the app on the new replica and remove the link state. The local
-     replica is removed; the safety copy (step 3) stays.
+5. **Switch.** On 200, write `phase: "switching"`.
+   - If the profile has a "New in Today" day, send it with
+     `POST /api/auth/today-seen`. The server keeps the later day.
+   - Run a sync round on the new replica of step 2. It now holds the
+     account with the local data in it.
+   - Open the app on the new replica, remove the local replica and the
+     link state. The safety copy stays.
 
-**An interrupted link restarts safely.** At start-up, a link state means
-the link did not finish:
+**An interrupted link restarts safely.** A link state at start-up means a
+link did not finish:
 
-- `signed-in`: nothing was sent. The app asks again whether to link, from
-  step 2.
-- `importing`: the import may or may not have happened; the answer is not
-  known. The app sends the file again (step 4), built from the local
-  replica as it is now. That is safe: the import is one transaction, and a
-  record already imported gives only unchanged changes.
+- `signed-in`: nothing was sent. The app removes the link state and goes on
+  stand-alone; the user can link again.
+- `importing`: whether the import happened is not known. The app sends a
+  new link file (step 4) and goes on. That is safe: the import is one
+  transaction, and records already imported come back `unchanged`.
 - `switching`: the import happened. The app goes on with step 5.
 
-Until step 5 ends, the local replica is the app's data. A failure (no
-network, 401, 413 `too_large`, 400 `invalid_export`) stops the link with a
-message, and the app goes on stand-alone as before. A 401 means signing in
-again; a 413 means the data does not fit in one file (decision 10.1).
+Until step 5 ends, the local replica is the app's data. A failure stops the
+link with a message (12.3) and the app goes on stand-alone as before.
+
+### 5.4 A copy linked to another account
+
+A copy (section 7) remembers the server and user it came from. When it is
+linked to **another account on the same server**, the import would skip
+every entity that still exists in the first account (api.md §5.10). The app
+therefore first gives every live entity a new id and changes every
+reference with it (`backup` / `reId`), and leaves the tombstones out. Linked
+to its own account again, or to any account on another server, a copy keeps
+its ids.
 
 ## 6. When the account already has data
 
-If the pull in step 2 finds live entities, the app asks:
+If the pull in step 2 finds live entities, the app asks (12.3):
 
-- **Merge** (default): the local data goes into the account next to what
-  is there. Nothing is thrown away.
+- **Merge** (preselected): the local data goes into the account next to
+  what is there. Nothing is thrown away.
 - **Use the account only**: the account stays as it is. The local data is
-  kept only in the safety copy (step 3), which the user can import later
-  (section 4).
-- **Cancel**: the app stays stand-alone.
+  kept in the safety copy (5.3, step 3); the user can import it later
+  (4.2). The app continues with step 5 without importing.
+- **Cancel**: the app stays stand-alone and signs out of the server.
 
-Merging follows the import rules (api.md §5.10). Ids are ULIDs made on
-different devices, so local entities and the account's entities do not
-collide. What that means case by case:
+Merging follows the import rules. Ids are ULIDs made on different devices,
+so local entities and the account's entities do not collide:
 
-| Case                                        | What happens                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Two Inboxes                                 | They become one Inbox: every task without a project or area is in it. There are no Inbox settings in the data; settings on the device (sidebar width, grouping, area filter, sound) stay on the device and are not in the file.                                                                              |
-| Order and sorting                           | Order keys are kept (decision 10.3). Local areas, projects and Inbox tasks fall in between the account's, by their keys, with the id where keys are equal (`byOrder`). The same goes for Today's order (`todayOrder`). The user moves them where they want them.                                             |
-| Tags with the same name                     | They become one tag, as the import does: under the same parent the oldest stays, tasks and projects point to it, its children move under it. Names are compared lower-cased (entities.md §8).                                                                                                                |
-| Areas or projects with the same name        | Kept both: they are not merged (decision 10.4). An area has projects, tasks, a review interval and an icon; which one should win is not clear. The user merges them by hand.                                                                                                                                 |
-| Repeating tasks                             | Each series keeps its template and its open instance; there are no duplicates, because the ids differ. A series that was in both (only after section 7) merges per field; if both sides made the next instance, there may be two open instances, as with sync (entities.md §9.2). The user removes one.      |
-| Deleted items                               | A local tombstone is sent only from a replica that was ever linked (5.3, step 4). It deletes the entity in the account when its timestamp is newer than the account's last edit of `deleted`. An entity deleted in the account and edited locally stays deleted unless the local edit of `deleted` is newer. |
-| Completed tasks and the Logbook             | They come along with their `completedAt`; the Logbook sorts them in.                                                                                                                                                                                                                                         |
-| Review                                      | `reviewedAt` and `reviewEvery` come along per area and project.                                                                                                                                                                                                                                              |
-| "New in Today"                              | The later day of device and account (api.md §3.4).                                                                                                                                                                                                                                                           |
-| Entities that exist in someone else's space | The import skips them (api.md §5.10). This happens only to a copy (section 7) that is linked to another account on the same server; see decision 10.7.                                                                                                                                                       |
+| Case                                        | What happens                                                                                                                                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two Inboxes                                 | They become one Inbox: every task without a project or area is in it. There are no Inbox settings in the data; settings on the device (sidebar width, grouping, area filter, sound) stay on the device and are not in a file.    |
+| Order and sorting                           | Order keys are kept. Local areas, projects and Inbox tasks fall in between the account's by their keys, with the id where keys are equal (`byOrder`); the same for Today's order. The user moves them where they want them.      |
+| Tags with the same name                     | They become one tag: under the same parent the oldest stays, tasks and projects point to it, its children move under it (4.2).                                                                                                   |
+| Areas or projects with the same name        | Both stay; they are not merged. The user merges them by hand.                                                                                                                                                                    |
+| Repeating tasks                             | Each series keeps its template and open instance; ids differ, so nothing doubles. A series in both (only for a copy) merges per field; if both sides made the next instance, there may be two open instances (entities.md §9.2). |
+| Deleted items                               | Only a copy sends tombstones. A tombstone deletes the entity in the account when its timestamp for `deleted` is newer than the account's; otherwise the entity stays.                                                            |
+| Completed tasks, Logbook, review            | They come along with `completedAt`, `reviewedAt` and `reviewEvery`.                                                                                                                                                              |
+| "New in Today"                              | The later day of the device and the account (api.md §3.4).                                                                                                                                                                       |
+| Entities that exist in someone else's space | Only a copy linked to another account on the same server; the app gives new ids first (5.4).                                                                                                                                     |
 
-## 7. Leaving a server
+## 7. Signing out with a copy
 
-When the user signs out, the app asks:
+Signing out asks (12.4):
 
-- **Sign out and remove the data from this device** (default, as now).
-- **Sign out and go on without a server, with a copy** (decision 10.6):
-  1. The app makes a local profile (2.2) with a new local user id and a new
-     client id.
+- **Remove the data from this device**: as now.
+- **Continue without a server, with a copy**:
+  1. The app makes a local profile (2.2) with a new local user id, a new
+     local personal space and a new client id, and remembers the server and
+     user it came from ("linked before").
   2. It keeps the records of the personal space and of the shared spaces
      the user owns, with their `data`, `fieldTs` and tombstones, and drops
      those of spaces where the user is only a member.
-  3. Every kept record gets the new local personal space as its `spaceId`.
+  3. Every kept record gets the new local personal space.
   4. Queued changes that were not sent are already in the records and stay
-     there; the queue itself is dropped. Session and cursor are removed.
-  5. The profile remembers where it came from (`origin: { server, userId }`)
-     and that it was linked, so a later link sends tombstones (5.3).
-
-Linking such a copy again to the same account merges it back: same ids,
-field by field. Linking it to another account on the **same** server would
-skip every entity that still lives in the first account (section 6, last
-row). The app therefore gives every entity a new id before such a link,
-and changes every reference with it (decision 10.7).
+     there; the queue is dropped. If the queue was not empty, the app says
+     that those changes are in the copy, not on the server (12.4).
+  5. It signs out (`POST /api/auth/logout`) and removes the session, the
+     cursor and the old replica.
+- **Cancel.**
 
 ## 8. Capturing from outside the app
 
 Capturing (entities.md §12) writes to the replica, so it works stand-alone
 in the same way.
 
-- **`dingen add` on Linux** writes the task into the replica of the active
-  profile, local or linked. With the app running it goes through the
-  running app, as now. Without the app it opens the replica itself and,
-  stand-alone, does not try to sync. When no profile exists yet, it makes a
-  local profile, as choosing Use without a server would (decision 10.11),
-  so `dingen add` works on a fresh install.
-- **The Omarchy plugin** uses the `dingen` command (quick entry with
-  `dingen add --stdin`, its lists through the command), so it works
-  stand-alone without changes of its own. The plugin should not show a
-  server or sign-in state as an error when the profile is local.
-- Other commands that read the replica (lists, Today, completing a task)
-  work the same. A command that needs a server (none today) answers that
-  it needs one, with its own exit code.
+- **`dingen add` on Linux** writes into the replica of the active profile,
+  local or linked. With the app running it goes through the running app,
+  as now. Without the app it opens the replica itself and, stand-alone,
+  does not sync. When no profile exists yet, it makes a local profile, as
+  Use without a server does, so `dingen add` works on a fresh install; the
+  app opens on that profile later.
+- **The Omarchy plugin** uses the `dingen` command, so it works stand-alone
+  with no change of its own. It must not show a missing server or sign-in
+  as an error when the profile is local.
+- Other commands that read or change the replica (lists, Today, completing)
+  work the same.
 
 ## 9. Conformance
 
-Once decided, the following cases go into the conformance set, so every
-app does the same:
+The suite `backup` (`conformance/backup.json`, conformance/README.md):
 
-- `backup` / `exportFile`: a replica (records with `data`, `fieldTs`,
-  `spaceId`, tombstones) and an app version to the export file of 4.1
-  (live records only, sorted per type in the order of api.md §5.9, one
-  personal space).
-- `backup` / `importFile`: a replica and a file to the replica after the
-  import of 4.2, with the counts. The cases cover a new record, a newer and
-  an older field, a tombstone in the file, two tags with the same name, a
-  shared space that maps to the local space, a file with an error (nothing
-  changes), and the same file twice.
-- `backup` / `linkFile`: the file of 5.3 step 4, without and with
-  tombstones (a replica that was ever linked).
-- `backup` / `reId` (if decision 10.7 is taken as advised): a replica to
-  the same replica with new ids and every reference changed with them.
+| op           | input                                           | expected                                                        |
+| ------------ | ----------------------------------------------- | --------------------------------------------------------------- |
+| `exportFile` | `records`, `appVersion`, `exportedAt`, `spaces` | The file of 4.1.                                                |
+| `linkFile`   | as `exportFile`, plus `linked`                  | The file of 5.3, step 4: with tombstones when `linked` is true. |
+| `importFile` | `records`, `file`, `spaceId`, `stamps`          | `{ ok, records, counts, total }` after 4.2, or `{ ok: false }`. |
+| `reId`       | `records`, `ids`                                | The records of 5.4.                                             |
 
-The server's import is pinned by its own tests; one more test pins that it
-takes tombstones (5.2).
+The server's import of a link file is pinned in its own tests
+(`apps/server/src/export.test.ts`, "linking a stand-alone app").
 
-## 10. Open decisions
+## 10. Decisions
 
-This section is for Martien and goes once he has decided. Each decision
-lists the options and the advice.
+Taken by Martien on 28 December 2026:
 
-1. **How the data goes to the server.** (a) Through import, one file,
-   atomic. (b) Through the sync push. **Advice: (a)**: no new work on the
-   server, atomic, safe to repeat, and tag merging is already there. The
-   50 MB limit is far from what one person has. If it is ever reached, the
-   app can send several files, one per area.
-2. **An account that already has data.** (a) Always merge. (b) Ask: merge,
-   use the account only, or cancel. (c) Refuse, only an empty account.
-   **Advice: (b)**, with merge as the default and the safety copy always
-   written first.
-3. **Order when merging.** (a) Keep the order keys, so local items fall in
-   between. (b) Put the local items after the account's: new keys, so the
-   app has to read the account first and write new order changes. **Advice:
-   (a)**. It is simple and the same in every app, and the usual case is an
-   empty account.
-4. **Areas and projects with the same name.** (a) Keep both. (b) Merge by
-   name. **Advice: (a)**. Merging would have to choose between two review
-   intervals, icons and orders, and a mistake is hard to undo.
-5. **Tombstones in the link file.** (a) Only from a replica that was ever
-   linked. (b) Always. (c) Never. **Advice: (a)**. A replica that was always
-   stand-alone has nothing to delete elsewhere, and (b) would leave
-   tombstones of entities the account never had.
-6. **Signing out with a copy.** (a) Yes, as a choice when signing out. (b)
-   No: signing out always removes the data. **Advice: (a)**. It is the way
-   back for someone who stops using a server, and it costs little on top
-   of linking.
-7. **A copy linked to another account on the same server.** (a) New ids
-   for everything first. (b) Refuse, with a message. (c) Let the import skip
-   what exists elsewhere. **Advice: (a)**. (c) silently loses data, and (b)
-   leaves the user stuck.
-8. **Calendar feeds stand-alone.** (a) Not offered; they need a server.
-   (b) The app fetches and expands the ICS feeds itself: repeats,
-   exceptions and time zones, in three languages. **Advice: (a)** for now.
-   (b) is a lot of work per app for something the server already does;
-   reconsider when users ask for it.
-9. **Importing old files (format 1 and 2) without a server.** (a) Only
-   version 3. (b) All versions, with the migration of `evening` and `time`
-   in every app. **Advice: (a)**. Those files are from before
-   1.0.0-beta.1, and a server can still read them.
-10. **The local replica after linking.** (a) Remove it, and keep the safety
-    copy (a file). (b) Keep the replica for a while. **Advice: (a)**. Two
-    replicas of the same data on one device confuse, and the file can be
-    imported any time.
-11. **`dingen add` on a fresh install.** (a) Make a local profile. (b)
-    Refuse until the app has been opened. **Advice: (a)**. The Omarchy plugin
-    then works at once, and the app opens on that profile later.
-12. **Which version.** Stand-alone is a new function. CONTRIBUTING.md
-    says a new function comes in a new minor that every product shares, but
-    the server and the web app cannot have this one. (a) Treat it like
-    capturing from outside (entities.md §12): optional per platform, no
-    part of the feature set. It comes in a release candidate or a new minor
-    of each app, and the spec and conformance cases come with it. (b) Make
-    it part of feature set 1.1, with the server and web app counting as
-    having it because they do not apply. **Advice: (a)**, and build it after
-    1.0.0, so 1.0 is not held up.
-13. **Importers (TickTick, Todoist, CSV) without a server.** (a) Not
-    stand-alone; import after linking. (b) An import in the app.
-    **Advice: (a)** for now.
+1. The data goes to the server through import (5.2), not the sync push.
+2. An account with data: ask, with Merge preselected, Use the account only
+   and Cancel (section 6).
+3. Order keys are kept when merging.
+4. Areas and projects with the same name are not merged.
+5. Tombstones are sent only by a copy.
+6. Signing out can keep a copy, as a choice next to removing the data
+   (section 7).
+7. A copy linked to another account on the same server gets new ids first
+   (5.4).
+8. Calendars are hidden until a server is linked.
+9. Only format 3 is imported without a server.
+10. After linking, the local replica is removed; the safety copy stays.
+11. `dingen add` on a fresh install makes a local profile.
+12. Stand-alone is part of 1.0.0 for the native apps, not an optional extra
+    (section 1).
+13. The importers (TickTick, Todoist, CSV) need a server.
+
+## 11. Build order
+
+The logic goes in the core first, so the three apps share it and pass the
+same cases.
+
+1. **Core** (`dingen-core` for Linux and the terminal app; the Kotlin core
+   of Android; the Swift core of the Apple apps):
+   1. A profile without a server: local user id, local personal space,
+      client id, replica without session, cursor or sync, edits applied
+      locally (2.2, 2.3). Profiles kept apart (protocol.md §8.9).
+   2. `exportFile` and `linkFile` (4.1, 5.3), passing the `backup` cases.
+   3. `importFile` with the tag merge (4.2), passing the `backup` cases.
+   4. `reId` (5.4), passing the `backup` case.
+   5. The link state and the steps of 5.3, against a server: the import
+      endpoint, a pull into a new replica, the switch.
+   6. The copy of section 7.
+2. **Each app**, in this order:
+   1. The first screen and the local profile (2.1).
+   2. Hiding what needs a server (section 3), and "No server" in Settings.
+   3. Export and Import in Settings (section 4).
+   4. Link to a server, with the account question and the restart (5, 6).
+   5. Signing out with a copy (section 7).
+   6. Linux: `dingen add` and the other commands on a local profile
+      (section 8); check the Omarchy plugin.
+
+## 12. Checklist per app, with the texts
+
+The three apps use these texts, in English and Dutch, word for word.
+`{…}` is filled in by the app. Buttons come in the order given. Merge is
+preselected (section 6); signing out preselects nothing.
+
+### 12.1 First screen
+
+| Key                   | English                                                              | Dutch                                                                                      |
+| --------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `standalone.use`      | Use without a server                                                 | Gebruik zonder server                                                                      |
+| `standalone.use.hint` | Your data stays on this device. You can link a server later to sync. | Je gegevens blijven op dit toestel. Later kun je een server koppelen om te synchroniseren. |
+
+### 12.2 Settings
+
+| Key                       | English                                                                                                                                                                                | Dutch                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `standalone.noServer`     | No server                                                                                                                                                                              | Geen server                                                                                                                                                                                                     |
+| `standalone.onlyHere`     | Your data is only on this device.                                                                                                                                                      | Je gegevens staan alleen op dit toestel.                                                                                                                                                                        |
+| `standalone.link`         | Link to a server…                                                                                                                                                                      | Koppelen aan een server…                                                                                                                                                                                        |
+| `standalone.export.intro` | Save everything on this device as one JSON file: areas, projects, tasks, tags and checklists. Use it as a back-up or to move to another Dingen.                                        | Bewaar alles op dit toestel als één JSON-bestand: gebieden, projecten, taken, tags en checklists. Gebruik het als back-up of om naar een andere Dingen te verhuizen.                                            |
+| `data.export.button`      | Export all data                                                                                                                                                                        | Alle gegevens exporteren                                                                                                                                                                                        |
+| `data.import.intro`       | Read an export file from Dingen. Items are matched by id: new ones are added and existing ones are merged, the most recent change wins. Importing the same file twice changes nothing. | Lees een exportbestand van Dingen in. Items worden op id herkend: nieuwe komen erbij, bestaande worden samengevoegd en de meest recente wijziging wint. Hetzelfde bestand twee keer importeren verandert niets. |
+| `data.import.choose`      | Choose file…                                                                                                                                                                           | Kies bestand…                                                                                                                                                                                                   |
+| `data.import.confirm`     | Import “{name}” and merge it with your current data?                                                                                                                                   | “{name}” importeren en samenvoegen met je huidige gegevens?                                                                                                                                                     |
+| `data.import.done`        | Import finished: {created} new, {updated} updated, {unchanged} unchanged.                                                                                                              | Import klaar: {created} nieuw, {updated} bijgewerkt, {unchanged} ongewijzigd.                                                                                                                                   |
+| `data.import.failed`      | Import failed: {reason}                                                                                                                                                                | Import mislukt: {reason}                                                                                                                                                                                        |
+| `data.import.notJson`     | this is not a JSON file                                                                                                                                                                | dit is geen JSON-bestand                                                                                                                                                                                        |
+| `data.import.invalid`     | the file is not a valid Dingen export ({issue})                                                                                                                                        | het bestand is geen geldige Dingen-export ({issue})                                                                                                                                                             |
+| `data.import.oldFormat`   | this file is from an older Dingen; import it on a server                                                                                                                               | dit bestand komt uit een oudere Dingen; importeer het op een server                                                                                                                                             |
+
+### 12.3 Linking
+
+| Key                        | English                                                                                      | Dutch                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `link.title`               | Link to a server                                                                             | Koppelen aan een server                                                                                      |
+| `link.intro`               | Sign in or create an account. Your data on this device then moves to that account and syncs. | Log in of maak een account. Je gegevens op dit toestel gaan dan naar dat account en worden gesynchroniseerd. |
+| `link.hasData.title`       | This account already has data                                                                | Dit account heeft al gegevens                                                                                |
+| `link.hasData.body`        | Your data on this device can be merged with the data in {account}. Nothing is thrown away.   | Je gegevens op dit toestel kunnen worden samengevoegd met de gegevens in {account}. Er gaat niets verloren.  |
+| `link.hasData.merge`       | Merge                                                                                        | Samenvoegen                                                                                                  |
+| `link.hasData.accountOnly` | Use the account only                                                                         | Alleen het account gebruiken                                                                                 |
+| `link.cancel`              | Cancel                                                                                       | Annuleren                                                                                                    |
+| `link.accountOnly.kept`    | The data on this device is kept in a back-up file: {file}                                    | De gegevens op dit toestel staan bewaard in een back-upbestand: {file}                                       |
+| `link.working`             | Linking…                                                                                     | Bezig met koppelen…                                                                                          |
+| `link.done`                | Linked to {server}. Your data is now in {account}.                                           | Gekoppeld aan {server}. Je gegevens staan nu in {account}.                                                   |
+| `link.safetyCopy`          | A back-up of this device was saved: {file}                                                   | Er is een back-up van dit toestel bewaard: {file}                                                            |
+| `link.failed`              | Linking did not work: {reason}. Your data is still on this device.                           | Koppelen is niet gelukt: {reason}. Je gegevens staan nog op dit toestel.                                     |
+| `link.failed.network`      | no connection to the server                                                                  | geen verbinding met de server                                                                                |
+| `link.failed.tooLarge`     | your data is too large for one import (at most 50 MB)                                        | je gegevens zijn te groot voor één import (maximaal 50 MB)                                                   |
+| `link.failed.invalid`      | the server did not accept the data ({issue})                                                 | de server nam de gegevens niet aan ({issue})                                                                 |
+| `link.failed.signedOut`    | you are no longer signed in                                                                  | je bent niet meer ingelogd                                                                                   |
+
+`{account}` is the account's e-mail address, `{server}` the server address
+as entered, `{file}` where the file was saved.
+
+### 12.4 Signing out
+
+| Key                | English                                                                                              | Dutch                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `signOut.title`    | Sign out                                                                                             | Uitloggen                                                                                                      |
+| `signOut.remove`   | Remove the data from this device                                                                     | Gegevens van dit toestel verwijderen                                                                           |
+| `signOut.keepCopy` | Continue without a server, with a copy                                                               | Zonder server verder, met een kopie                                                                            |
+| `signOut.cancel`   | Cancel                                                                                               | Annuleren                                                                                                      |
+| `signOut.unsent`   | Some changes had not reached the server yet. They are in the copy on this device, not on the server. | Sommige wijzigingen hadden de server nog niet bereikt. Ze staan in de kopie op dit toestel, niet op de server. |
+
+### 12.5 The checklist
+
+Each app ticks every line. The section says where the rule is.
+
+| #   | What                                                                                                                                                 | Where     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| S1  | The first screen offers Use without a server, with its hint; it opens on an empty Inbox without asking anything.                                     | 2.1, 12.1 |
+| S2  | The local profile: local user id, local personal space, client id; records with `fieldTs` and tombstones; no sync at all.                            | 2.2, 2.3  |
+| S3  | Every list, review, search, tags, repeats, undo and reminders work stand-alone.                                                                      | 3         |
+| S4  | "New in Today" is kept on the device.                                                                                                                | 2.2       |
+| S5  | Hidden: calendars (Settings, Today, Upcoming), agents, the Members panel and assigning, activity. Gone: account, password, two-step, administration. | 3         |
+| S6  | Settings show No server, Your data is only on this device, Link to a server.                                                                         | 12.2      |
+| S7  | Export writes the file of 4.1 and passes `backup` / `exportFile`.                                                                                    | 4.1       |
+| S8  | Import reads a file as in 4.2, passes `backup` / `importFile`, and shows the counts; format 1 and 2 are refused.                                     | 4.2, 12.2 |
+| S9  | A linked app imports through the server.                                                                                                             | 4.2       |
+| S10 | Link to a server: sign in or create an account, then the steps of 5.3, with the texts of 12.3.                                                       | 5.1, 5.3  |
+| S11 | The link file passes `backup` / `linkFile`.                                                                                                          | 5.3       |
+| S12 | An account with data asks Merge (preselected), Use the account only, Cancel; each does what section 6 says.                                          | 6, 12.3   |
+| S13 | The safety copy is written before the import and its place is shown.                                                                                 | 5.3, 12.3 |
+| S14 | "New in Today" is sent after the import.                                                                                                             | 5.3       |
+| S15 | An interrupted link: `signed-in` goes back to stand-alone, `importing` sends again, `switching` goes on.                                             | 5.3       |
+| S16 | Every failure leaves the app stand-alone with its data, with the texts of 12.3.                                                                      | 5.3, 12.3 |
+| S17 | Signing out asks Remove, Continue with a copy, Cancel; the copy keeps owned spaces, drops the rest, keeps tombstones.                                | 7, 12.4   |
+| S18 | A copy remembers where it came from; linked again it sends tombstones.                                                                               | 5.3, 7    |
+| S19 | A copy linked to another account on the same server gets new ids first and passes `backup` / `reId`.                                                 | 5.4       |
+| S20 | Linux: `dingen add` and the other commands work on a local profile, and make one on a fresh install.                                                 | 8         |
+| S21 | Linux: the Omarchy plugin works stand-alone and shows no server error.                                                                               | 8         |

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Added
+
+- The native apps can be used without a server. The design is in the spec
+  (`spec/standalone.md`), decided on 28 December 2026 and part of 1.0.0 for
+  Linux, Android and Apple; the apps build it next. It covers:
+  - starting with "Use without a server" and a local profile;
+  - what works without a server, and what is hidden until a server is
+    linked;
+  - back-ups in the export format, read and written by the app itself;
+  - linking to a server later through the import, including when the
+    account already has data and when a link is cut off;
+  - signing out with a copy on the device.
+
+  The spec also gives a build order and a checklist per app, with the
+  screen texts in English and Dutch. The conformance set is version 9, with
+  a new suite `backup.json` (export, import, link file and new ids for a
+  copy). The server needs no change; a new test pins that its import takes
+  a link file with deleted items.
+
 ## 1.0.0-rc.4
 
 The fourth release candidate for 1.0.0, on 28 December 2026. There was

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as actions from './actions.js'
+import { exportFile, importFile, linkFile, type ReplicaRecord, reId } from './backup.js'
 import { type CalendarEvent, eventSpan, eventsOnDay } from './calendar.js'
 import { addDays, addMonths, addYears, dayOfMonth, daysBetween, weekdayOf } from './dates.js'
 import { daypartOf, daypartStartTime, eveningOnly } from './dayparts.js'
@@ -55,7 +56,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 8
+const CONFORMANCE_VERSION = 9
 
 /**
  * The feature set (`<major>.<minor>` of the product version) this set describes. A new minor
@@ -2655,6 +2656,254 @@ suite(
 )
 
 // --- search ---
+
+suite(
+  'backup',
+  'A back-up in a file without a server, the file that links a replica to an account, and new ids for a copy (standalone.md §4, §5, §7).',
+  (add) => {
+    const LOCAL = '01MAZ0000000000000000LOCAL'
+    const SHARED = '01MAZ000000000000000SHARED'
+    const OTHER = '01MAZ0000000000000000OTHER'
+    const ts = (minute: number, counter = 0, client = 'DEVICE') =>
+      formatTimestamp(Date.parse('2026-12-01T09:00:00.000Z') + minute * 60_000, counter, client)
+    /** A replica record: every field stamped `at`, except those in `stamps`. */
+    const rec = (
+      entityType: ReplicaRecord['entityType'],
+      entity: { id: string },
+      at: string,
+      spaceId = LOCAL,
+      stamps: Record<string, string> = {},
+    ): ReplicaRecord => {
+      const data = { ...entity } as Record<string, unknown>
+      const fieldTs: Record<string, string> = {}
+      for (const field of Object.keys(data))
+        if (field !== 'id') fieldTs[field] = stamps[field] ?? at
+      return { entityType, id: entity.id, spaceId, data, fieldTs }
+    }
+    const fileOf = (
+      records: ReplicaRecord[],
+      spaces: { id: string; kind: 'personal' | 'shared' }[] = [{ id: 'S1', kind: 'personal' }],
+    ) =>
+      linkFile(
+        records.map((r) => ({ ...r, spaceId: spaces[0]?.id ?? 'S1' })),
+        {
+          appVersion: '1.0.0',
+          exportedAt: '2026-12-02T10:00:00.000Z',
+          spaces,
+          linked: true,
+        },
+      )
+    const opts = { appVersion: '1.0.0', exportedAt: '2026-12-02T10:00:00.000Z' }
+    const T1 = id('task', 1)
+    const A1 = id('area', 1)
+    const P1 = id('project', 1)
+
+    // --- exportFile ---
+    const standAlone = [
+      rec('task', task(2, { areaId: A1, when: { kind: 'anytime' } }), ts(2)),
+      rec('area', area(1), ts(1)),
+      rec('task', task(1, { deleted: true }), ts(3)),
+      rec('tag', tag(1), ts(1)),
+      rec('project', project(1, { areaId: A1 }), ts(1)),
+      rec('heading', heading(1, P1), ts(1)),
+      rec('checklistItem', item(1, id('task', 2)), ts(2)),
+    ]
+    const localSpaces = [{ id: LOCAL, kind: 'personal' as const }]
+    add(
+      'a stand-alone replica: its live records, sorted, one personal space',
+      'exportFile',
+      { records: standAlone, ...opts, spaces: localSpaces },
+      exportFile(standAlone, { ...opts, spaces: localSpaces }),
+    )
+    const linked = [
+      rec('task', task(1), ts(1), LOCAL),
+      rec('task', task(2), ts(1), SHARED),
+      rec('task', task(3), ts(1), OTHER),
+    ]
+    const linkedSpaces = [
+      { id: SHARED, kind: 'shared' as const },
+      { id: LOCAL, kind: 'personal' as const },
+    ]
+    add(
+      'a linked replica: the personal space first, then the shared spaces it owns; others left out',
+      'exportFile',
+      { records: linked, ...opts, spaces: linkedSpaces },
+      exportFile(linked, { ...opts, spaces: linkedSpaces }),
+    )
+
+    // --- linkFile ---
+    add(
+      'the link file of a replica that was always stand-alone: no tombstones',
+      'linkFile',
+      { records: standAlone, ...opts, spaces: localSpaces, linked: false },
+      linkFile(standAlone, { ...opts, spaces: localSpaces, linked: false }),
+    )
+    add(
+      'the link file of a copy (a replica that was linked before): with tombstones',
+      'linkFile',
+      { records: standAlone, ...opts, spaces: localSpaces, linked: true },
+      linkFile(standAlone, { ...opts, spaces: localSpaces, linked: true }),
+    )
+
+    // --- importFile ---
+    // The stamps the app's clock hands out for the edits that merge tags, in order.
+    const stamps = [1, 2, 3, 4, 5].map((n) => ts(60 * 24 * 3, n))
+    const runImport = (records: ReplicaRecord[], file: unknown) => {
+      let next = 0
+      const clock = {
+        clientId: 'DEVICE',
+        now: () => stamps[next++] as string,
+        receive: () => {},
+      }
+      const result = importFile(records, file, { spaceId: LOCAL, clock })
+      return result.ok ? result : { ok: false }
+    }
+    const addImport = (name: string, records: ReplicaRecord[], file: unknown) =>
+      add(name, 'importFile', { records, file, spaceId: LOCAL, stamps }, runImport(records, file))
+
+    const fromServer = fileOf(
+      [
+        rec('area', area(1, { title: 'Werk' }), ts(10, 0, 'SERVER')),
+        rec('task', task(1, { areaId: A1, when: { kind: 'anytime' } }), ts(10, 0, 'SERVER')),
+        rec('tag', tag(1, { title: 'Te Doen ' }), ts(10, 0, 'SERVER')),
+      ],
+      [{ id: 'SERVERSPACE', kind: 'personal' }],
+    )
+    addImport(
+      'into an empty replica: everything is created in the local space, tag titles normalized',
+      [],
+      fromServer,
+    )
+    const imported = runImport([], fromServer) as { records: ReplicaRecord[] }
+    addImport('the same file twice: nothing changes', imported.records, fromServer)
+
+    const mine = rec('task', task(1, { title: 'Mine', notes: 'local notes' }), ts(5), LOCAL, {
+      notes: ts(20),
+    })
+    const theirs = fileOf([
+      rec('task', task(1, { title: 'Theirs', notes: 'file notes' }), ts(10, 0, 'SERVER')),
+    ])
+    addImport(
+      'field by field: a newer title from the file wins, newer local notes stay',
+      [mine],
+      theirs,
+    )
+    addImport(
+      'a tombstone in the file deletes the task when it is newer',
+      [rec('task', task(1), ts(5))],
+      fileOf(
+        [rec('task', task(1), ts(5), LOCAL, { deleted: ts(30, 0, 'SERVER') })].map((r) => ({
+          ...r,
+          data: { ...r.data, deleted: true },
+        })),
+      ),
+    )
+    addImport(
+      'a tombstone in the file loses against a newer local edit of deleted',
+      [rec('task', task(1), ts(5), LOCAL, { deleted: ts(40) })],
+      fileOf(
+        [rec('task', task(1), ts(5), LOCAL, { deleted: ts(30, 0, 'SERVER') })].map((r) => ({
+          ...r,
+          data: { ...r.data, deleted: true },
+        })),
+      ),
+    )
+    addImport(
+      'two tags with the same name become one: the oldest stays, tasks point to it',
+      [
+        rec('tag', tag(2, { title: 'werk', createdAt: '2026-12-01T10:00:00.000Z' }), ts(5)),
+        rec('task', task(2, { tagIds: [id('tag', 2)] }), ts(5)),
+        rec('tag', tag(3, { title: 'urgent', parentId: id('tag', 2) }), ts(5)),
+      ],
+      fileOf([
+        rec(
+          'tag',
+          tag(1, { title: 'Werk', createdAt: '2026-11-01T10:00:00.000Z' }),
+          ts(1, 0, 'SERVER'),
+        ),
+        rec('task', task(1, { tagIds: [id('tag', 1)] }), ts(1, 0, 'SERVER')),
+      ]),
+    )
+    addImport(
+      'a shared space in the file maps to the local space as well',
+      [],
+      fileOf(
+        [rec('project', project(1), ts(1, 0, 'SERVER'))],
+        [
+          { id: 'P', kind: 'personal' },
+          { id: 'SHAREDSPACE', kind: 'shared' },
+        ],
+      ),
+    )
+    const good = fileOf([rec('task', task(1), ts(1, 0, 'SERVER'))])
+    addImport('a format 2 file is refused: a server reads it', [], { ...good, version: 2 })
+    addImport('a record whose data.id differs from its id is refused', [], {
+      ...good,
+      entities: {
+        ...good.entities,
+        task: good.entities.task.map((r) => ({ ...r, data: { ...r.data, id: id('task', 9) } })),
+      },
+    })
+    addImport('a field without a timestamp is refused', [rec('task', task(1), ts(1))], {
+      ...good,
+      entities: {
+        ...good.entities,
+        task: good.entities.task.map((r) => {
+          const { title: _gone, ...fieldTs } = r.fieldTs
+          return { ...r, fieldTs }
+        }),
+      },
+    })
+    addImport('a record in a space the file does not list is refused', [], {
+      ...good,
+      entities: {
+        ...good.entities,
+        task: good.entities.task.map((r) => ({ ...r, spaceId: 'NOWHERE' })),
+      },
+    })
+    addImport('a task that is not a valid entity is refused', [], {
+      ...good,
+      entities: {
+        ...good.entities,
+        task: good.entities.task.map((r) => ({
+          ...r,
+          data: { ...r.data, unknownField: 1 },
+          fieldTs: { ...r.fieldTs, unknownField: ts(1) },
+        })),
+      },
+    })
+
+    // --- reId ---
+    const T2 = id('task', 2)
+    const copy = [
+      rec('area', area(1), ts(1)),
+      rec('project', project(1, { areaId: A1, tagIds: [id('tag', 1)] }), ts(1)),
+      rec('heading', heading(1, P1), ts(1)),
+      rec(
+        'task',
+        task(1, { projectId: P1, headingId: id('heading', 1), tagIds: [id('tag', 2)] }),
+        ts(1),
+      ),
+      rec('task', task(2, { areaId: A1, repeat: rule() }), ts(1)),
+      rec('task', task(3, { areaId: A1, templateId: T2, when: on('2026-12-05') }), ts(1)),
+      rec('task', task(4, { areaId: id('area', 9) }), ts(1)),
+      rec('task', task(5, { deleted: true }), ts(1)),
+      rec('checklistItem', item(1, T1), ts(1)),
+      rec('tag', tag(1), ts(1)),
+      rec('tag', tag(2, { parentId: id('tag', 1) }), ts(1)),
+    ]
+    const newIds = Array.from(
+      { length: 10 },
+      (_, i) => `01MB0000000000000000NEW${String(i + 1).padStart(3, '0')}`,
+    )
+    add(
+      'every live entity gets a new id and every reference follows; tombstones go, unknown references stay',
+      'reId',
+      { records: copy, ids: newIds },
+      reId(copy, newIds),
+    )
+  },
+)
 
 suite('search', 'Searching areas, open projects and open tasks.', (add) => {
   const areas = [area(1, { title: 'Huis en tuin' }), area(2, { title: 'Werk' })]

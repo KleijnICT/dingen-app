@@ -40,6 +40,10 @@ From 1.0.0 on, the server (with the web app) and every app carry a version
   goes into a new minor (1.1.x, 1.2.x), and the server and all apps share
   that number. An app that does not have every function of 1.1 yet stays on
   1.0.x until it does.
+- **Stand-alone belongs to the native apps.** Using an app without a
+  server ([spec/standalone.md](spec/standalone.md)) is part of feature set
+  1.0 for Linux, Android and Apple. The server and the web app carry 1.0
+  without it: they are the server.
 - **The bugfix number is per product** and may differ: server 1.0.3 next to
   Android 1.0.1 and Linux 1.0.5 is normal. A bugfix release holds fixes
   only: no new function, no changed behaviour, and no change to the
