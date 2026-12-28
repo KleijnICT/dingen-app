@@ -14,6 +14,9 @@
   - linking to a server later through the import, including when the
     account already has data and when a link is cut off;
   - signing out with a copy on the device.
+  - a one-time warning that a local profile has no back-up outside the
+    device, with the system back-up kept off and Export by hand as the way
+    to keep a copy.
 
   The spec also gives a build order and a checklist per app, with the
   screen texts in English and Dutch. The conformance set is version 9, with

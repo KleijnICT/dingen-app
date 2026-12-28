@@ -1,7 +1,6 @@
 # Dingen without a server (stand-alone)
 
-**Status: decided** (Martien, 28 December 2026), except 4.3, back-up of a
-local profile, which is open. Part of 1.0.0 for the
+**Status: decided** (Martien, 28 December 2026). Part of 1.0.0 for the
 native apps: Linux, Android and Apple. 1.0.0 waits for it, with an rc.5 on
 the way.
 
@@ -12,7 +11,7 @@ The words "must", "must not" and "may" are normative.
 1. [What stand-alone is](#1-what-stand-alone-is)
 2. [Starting without a server](#2-starting-without-a-server)
 3. [What works without a server](#3-what-works-without-a-server)
-4. [A back-up in a file](#4-a-back-up-in-a-file) (with 4.3, back-up of a local profile: open)
+4. [A back-up in a file](#4-a-back-up-in-a-file)
 5. [Linking to a server](#5-linking-to-a-server)
 6. [When the account already has data](#6-when-the-account-already-has-data)
 7. [Signing out with a copy](#7-signing-out-with-a-copy)
@@ -48,11 +47,12 @@ between devices and for what only a server does (section 3).
 
 The first screen, where the user enters a server address, also offers
 **Use without a server** (texts in 12.1). Choosing it makes a local profile
-(2.2) and opens the app at once, with an empty Inbox. No name, address or
-password is asked.
+(2.2), shows once that there is no back-up outside the device (4.3), and
+opens the app with an empty Inbox. No name, address or password is asked.
 
 Settings then show "No server" in place of the account, with **Link to a
-server** (section 5), and Export and Import (section 4).
+server** (section 5), and Export and Import (section 4) in the section
+**Data** (Dutch: **Gegevens**), the name the warning of 4.3 uses.
 
 ### 2.2 The local profile
 
@@ -188,18 +188,25 @@ places records in spaces and tells other devices.
 
 ### 4.3 Back-up of a local profile
 
-**Open: Martien decides.** A stand-alone profile has no copy off the
-device: a lost phone or a removed app loses everything. Until the decision,
-this is what each app gets from its platform today:
+Decided by Martien on 28 December 2026: **nothing happens by itself; the
+user is warned once.**
 
-| App            | What the platform keeps                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Android        | Nothing: the app has `android:allowBackup="false"`, so Android's backup to Google and device-to-device transfer leave its data out. Removing the app removes the replica. |
-| Linux          | Nothing of its own: the replica is a file under `$XDG_DATA_HOME/dingen` (usually `~/.local/share/dingen`). Only a back-up the user makes of their home folder holds it.   |
-| iOS and iPadOS | Not built yet. An app's container is in the device back-up (iCloud or a computer) unless the app excludes it. Removing the app removes the replica.                       |
-| macOS          | Not built yet. Files under `~/Library` are in Time Machine when the user has it on.                                                                                       |
+- When the user chooses Use without a server (2.1), the app shows the
+  warning of 12.1 once, before the Inbox opens, with one button, OK. The
+  profile remembers that it was shown, and the warning is not shown again.
+  A copy made when signing out (section 7) shows it as well, once.
+- There is no automatic export, no reminder to export, and no back-up by
+  the system. Export by hand (4.1) is the way to keep a copy; it is in
+  Settings > Data.
+- The system's own back-up stays **off** for the app's data, also for a
+  linked profile (whose data is on the server anyway). Per platform:
 
-Until then the user's own way to keep a copy is Export (4.1).
+| App            | What the app sets                                                                                                                                                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android        | `android:allowBackup="false"` in the manifest (as now), which turns off the backup to Google. From Android 12 on that does not stop a device-to-device transfer, so the app also sets `android:dataExtractionRules` to a file that excludes every domain under both `<cloud-backup>` and `<device-transfer>`. |
+| iOS and iPadOS | The replica and the profile live under Application Support, and the app sets `isExcludedFromBackup = true` (`URLResourceValues`) on that folder when it makes it, so neither the iCloud nor the computer back-up holds them.                                                                                  |
+| macOS          | The same folder under `~/Library/Application Support`, with the same `isExcludedFromBackup = true`, which Time Machine respects.                                                                                                                                                                              |
+| Linux          | Nothing to set: the system has no back-up of its own. The replica is under `$XDG_DATA_HOME/dingen` (usually `~/.local/share/dingen`); a back-up the user makes of their home folder is their own.                                                                                                             |
 
 ## 5. Linking to a server
 
@@ -388,6 +395,9 @@ Taken by Martien on 28 December 2026:
 12. Stand-alone is part of 1.0.0 for the native apps, not an optional extra
     (section 1).
 13. The importers (TickTick, Todoist, CSV) need a server.
+14. A local profile gets no back-up by itself: the user is warned once, the
+    system back-up stays off, and Export by hand is the way to keep a copy
+    (4.3).
 
 ## 11. Build order
 
@@ -422,10 +432,13 @@ preselected (section 6); signing out preselects nothing.
 
 ### 12.1 First screen
 
-| Key                   | English                                                              | Dutch                                                                                      |
-| --------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `standalone.use`      | Use without a server                                                 | Gebruik zonder server                                                                      |
-| `standalone.use.hint` | Your data stays on this device. You can link a server later to sync. | Je gegevens blijven op dit toestel. Later kun je een server koppelen om te synchroniseren. |
+| Key                         | English                                                                                                                                                   | Dutch                                                                                                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `standalone.use`            | Use without a server                                                                                                                                      | Gebruik zonder server                                                                                                                                                               |
+| `standalone.use.hint`       | Your data stays on this device. You can link a server later to sync.                                                                                      | Je gegevens blijven op dit toestel. Later kun je een server koppelen om te synchroniseren.                                                                                          |
+| `standalone.noBackup.title` | No back-up outside this device                                                                                                                            | Geen back-up buiten dit toestel                                                                                                                                                     |
+| `standalone.noBackup.body`  | Your data is only on this device. If you lose the device or remove the app, your data is gone. You can export it yourself at any time in Settings > Data. | Je gegevens staan alleen op dit toestel. Raak je het toestel kwijt of verwijder je de app, dan zijn je gegevens weg. Je kunt ze altijd zelf exporteren via Instellingen > Gegevens. |
+| `standalone.noBackup.ok`    | OK                                                                                                                                                        | OK                                                                                                                                                                                  |
 
 ### 12.2 Settings
 
@@ -485,7 +498,9 @@ Each app ticks every line. The section says where the rule is.
 
 | #   | What                                                                                                                                                 | Where     |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| S1  | The first screen offers Use without a server, with its hint; it opens on an empty Inbox without asking anything.                                     | 2.1, 12.1 |
+| S1  | The first screen offers Use without a server, with its hint; after the warning (S1b) it opens on an empty Inbox without asking anything.             | 2.1, 12.1 |
+| S1b | The no-back-up warning is shown once, when the profile is made (also a copy), with OK; never again for that profile.                                 | 4.3, 12.1 |
+| S1c | The system back-up is off for the app data, as the table of 4.3 says for the platform.                                                               | 4.3       |
 | S2  | The local profile: local user id, local personal space, client id; records with `fieldTs` and tombstones; no sync at all.                            | 2.2, 2.3  |
 | S3  | Every list, review, search, tags, repeats, undo and reminders work stand-alone.                                                                      | 3         |
 | S4  | "New in Today" is kept on the device.                                                                                                                | 2.2       |
