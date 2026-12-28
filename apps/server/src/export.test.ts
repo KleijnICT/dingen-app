@@ -96,7 +96,7 @@ function server() {
   async function snapshot(bearer: string) {
     const body = await (await call(bearer, '/api/sync/snapshot')).json()
     return {
-      spaces: body.spaces as { id: string; kind: string; level: string }[],
+      spaces: body.spaces as { id: string; kind: string; level: string; owner?: boolean }[],
       entities: (
         body.entities as {
           entityType: string
@@ -217,6 +217,13 @@ describe('export', () => {
       [sharedTag.id]: aliceShared,
     })
     expect(JSON.stringify(file)).not.toMatch(/token|passwordHash|session/i)
+    // Sync says which spaces she owns: the ones the export holds (standalone.md §7).
+    const { spaces: mine } = await one.snapshot(alice.bearer)
+    expect(Object.fromEntries(mine.map((s) => [s.id, s.owner]))).toEqual({
+      [personal.id]: true,
+      [aliceShared]: true,
+      [bobShared]: false,
+    })
   })
 
   it('asks for authentication, and an agent needs the scope Everything', async () => {
@@ -385,8 +392,8 @@ describe('import on another server', () => {
     const after = await two.snapshot(frank.bearer)
     const personal = after.spaces.find((s) => s.kind === 'personal')?.id
     expect(after.spaces).toEqual([
-      { id: personal, kind: 'personal', level: 'manage' },
-      { id: aliceShared, kind: 'shared', level: 'manage' },
+      { id: personal, kind: 'personal', level: 'manage', owner: true },
+      { id: aliceShared, kind: 'shared', level: 'manage', owner: true },
     ])
     // Frank owns the new space and is its only member.
     const space = two.database.db.select().from(spaces).where(eq(spaces.id, aliceShared)).get()

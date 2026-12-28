@@ -361,7 +361,7 @@ describe('sync per space (HTTP)', () => {
     expect(snap).toEqual({
       protocol: SYNC_PROTOCOL,
       entities: [expect.objectContaining({ id: task.id, spaceId: personal })],
-      spaces: [{ id: personal, kind: 'personal', level: 'manage' }],
+      spaces: [{ id: personal, kind: 'personal', level: 'manage', owner: true }],
       cursor: { [personal]: 1 },
     })
     expect(snap.entities[0]?.spaceId).toBe(personal)

@@ -4,6 +4,17 @@
 
 ### Added
 
+- The spaces in a sync pull and snapshot now say whether the user owns
+  them (`owner`), so an app knows offline which spaces go into its copy
+  when the user signs out and keeps the data (spec/standalone.md §7). This
+  is an optional new field: the sync protocol stays 4, and an app that
+  gets no `owner` from an older server counts the personal space and the
+  spaces where the user has Manage as owned.
+- A copy linked to another account on the same server gets its new ids
+  only in the file it sends, and keeps them for a retry, so a failed link
+  leaves the data on the device exactly as it was (spec/standalone.md
+  §5.4).
+
 - The native apps can be used without a server. The design is in the spec
   (`spec/standalone.md`), decided on 28 December 2026 and part of 1.0.0 for
   Linux, Android and Apple; the apps build it next. It covers:

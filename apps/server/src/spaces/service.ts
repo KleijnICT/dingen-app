@@ -53,11 +53,17 @@ export function spacesOf(db: Pick<Db, 'select'>, userId: string): string[] {
  */
 export function memberSpaces(db: Pick<Db, 'select'>, userId: string): SpaceInfo[] {
   return db
-    .select({ id: spaces.id, kind: spaces.kind, level: spaceMembers.level })
+    .select({
+      id: spaces.id,
+      kind: spaces.kind,
+      level: spaceMembers.level,
+      ownerId: spaces.ownerId,
+    })
     .from(spaceMembers)
     .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
     .where(eq(spaceMembers.userId, userId))
     .all()
+    .map(({ ownerId, ...space }) => ({ ...space, owner: ownerId === userId }))
     .sort((a, b) =>
       a.kind !== b.kind ? (a.kind === 'personal' ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
     )
