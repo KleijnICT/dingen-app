@@ -55,7 +55,7 @@ import * as views from './views.js'
  * change: raise `CONFORMANCE_VERSION`, run
  * `pnpm --filter @dingen/core test -u`, and commit the files with the change.
  */
-const CONFORMANCE_VERSION = 7
+const CONFORMANCE_VERSION = 8
 
 /**
  * The feature set (`<major>.<minor>` of the product version) this set describes. A new minor
@@ -670,7 +670,7 @@ suite(
           inbox: ids(views.inbox(avail)),
           today: ids(views.today(avail, today)),
           upcoming: upcoming.map((t) => ({ id: t.id, date: views.upcomingDate(t, today) })),
-          anytime: ids(views.anytime(views.notInSomedayProject(avail, w.projects), today)),
+          anytime: ids(views.anytime(views.notInWaitingProject(avail, w.projects, today), today)),
           someday: ids(views.someday(avail)),
           logbook: ids(views.logbook(w.tasks)),
         },
@@ -744,6 +744,38 @@ suite(
     }
     const empty = world({})
     add('an empty account', 'lists', { today: TODAY, ...empty }, lists(empty, TODAY))
+
+    // A project planned for a date (entities.md §10): its date is not copied to its tasks. While
+    // the date is in the future the project is in Upcoming and its anytime tasks are not in
+    // Anytime; a task with its own date or deadline is in Today or Upcoming all the same. From
+    // the project's date on, the project is in Today and its anytime tasks are in Anytime again.
+    const planned = world({
+      projects: [
+        project(1, { when: on('2026-03-12') }),
+        project(2, { when: on('2026-03-05') }),
+        project(3, { when: on('2026-03-12'), status: 'completed', completedAt: NOW }),
+      ],
+      tasks: [
+        task(1, { when: anytime, projectId: P1 }),
+        task(2, { when: anytime, projectId: P1, deadline: '2026-03-11' }),
+        task(3, { when: on('2026-03-11'), projectId: P1 }),
+        task(4, { when: on(TODAY), projectId: P1 }),
+        task(5, { when: someday, projectId: P1 }),
+        task(6, { when: anytime, projectId: P1, deadline: TODAY }),
+        task(7, { when: anytime, projectId: P2 }),
+        task(8, { when: anytime }),
+        task(9, { when: anytime, projectId: P1, ...done(NOW) }),
+        task(10, { when: anytime, projectId: P3 }),
+      ],
+    })
+    for (const today of [TODAY, '2026-03-11', '2026-03-12', '2026-03-13']) {
+      add(
+        `a project planned for a date, on ${today}`,
+        'lists',
+        { today, ...planned },
+        lists(planned, today),
+      )
+    }
 
     const structure = world({
       areas: [area(2, { order: 'a1' }), area(1, { order: 'a1' }), area(3, { deleted: true })],

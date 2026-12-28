@@ -36,7 +36,7 @@ export function listTasks(id: ListId, ws: Workspace): Task[] {
     case 'upcoming':
       return views.upcoming(avail, ws.today)
     case 'anytime':
-      return views.anytime(views.notInSomedayProject(avail, ws.projects), ws.today)
+      return views.anytime(views.notInWaitingProject(avail, ws.projects, ws.today), ws.today)
     case 'someday':
       return views.someday(avail)
     case 'logbook':

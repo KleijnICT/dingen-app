@@ -137,6 +137,23 @@ describe('mcp', () => {
     expect(o.areas[0].projects[0].openTasks).toBe(1)
   })
 
+  it('leaves the tasks of a project planned for a later date out of Anytime', async () => {
+    const project = await call('create_project', { title: 'Verbouwing', when: '2026-11-20' })
+    const waiting = await call('create_task', { title: 'Tegels kiezen', project: project.id })
+    const dated = await call('create_task', {
+      title: 'Aannemer bellen',
+      project: project.id,
+      when: 'tomorrow',
+    })
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
+    expect(waiting.when).toBe('anytime')
+    expect(ids(await call('list_tasks', { list: 'anytime' }))).not.toContain(waiting.id)
+    expect(ids(await call('list_tasks', { list: 'upcoming' }))).toContain(dated.id)
+    await call('update_project', { id: project.id, when: 'today' })
+    expect(ids(await call('list_tasks', { list: 'anytime' }))).toContain(waiting.id)
+    await call('delete_project', { id: project.id })
+  })
+
   it('creates an area with icon and colour and rejects unknown ids', async () => {
     const area = await call('create_area', { title: 'Huis', icon: 'home', color: 'green' })
     expect(area).toMatchObject({ icon: 'home', color: 'green' })
