@@ -9,6 +9,7 @@ import { AreaGlyph } from './AreaIcons.js'
 import { AreaPage } from './AreaPage.js'
 import { EmptyState } from './EmptyState.js'
 import { ProgressCircle } from './Icons.js'
+import { ListTitleIcon } from './ListIcon.js'
 import { Pane, PaneHeader } from './Pane.js'
 import { ProjectPage } from './ProjectPage.js'
 import { useNarrow } from './SidebarDrawer.js'
@@ -69,8 +70,11 @@ export function ReviewPage({ focusSignal }: Props) {
     if (queue.length === 0 || !narrow) {
       return (
         <section className="list-page review-page">
-          <header className="list-header">
-            <h1>{t('review.title')}</h1>
+          <header className="list-header page-header">
+            <div className="page-header-title">
+              <ListTitleIcon list="review" />
+              <h1>{t('review.title')}</h1>
+            </div>
           </header>
           <EmptyState title={t('review.empty')} text={t('review.empty.hint')} />
         </section>
@@ -150,8 +154,11 @@ function ReviewQueue({ queue, selectedId, onSelect, inline }: QueueProps) {
       label={t('review.queue')}
       header={
         inline ? (
-          <header className="list-header">
-            <h1>{t('review.title')}</h1>
+          <header className="list-header page-header">
+            <div className="page-header-title">
+              <ListTitleIcon list="review" />
+              <h1>{t('review.title')}</h1>
+            </div>
           </header>
         ) : (
           <PaneHeader title={t('review.title')} count={queue.length} />

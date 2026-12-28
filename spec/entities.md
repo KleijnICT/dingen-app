@@ -533,6 +533,21 @@ between clients: the web app uses the app's accent colour, the Linux,
 Android and Apple apps the colour of the project's area. Until that is
 settled, a client keeps its sidebar colour in the group heading too.
 
+### 10.2 The page title of a list
+
+Every page has its title at the top. Before the title stands the same mark
+as before that list's row in the sidebar, as large as the title's text or a
+little larger:
+
+- **A fixed list** (Inbox, Today, Upcoming, Anytime, Someday, Logbook, and
+  Review, Search and Trash where a client gives them a page with a title):
+  the list's icon in the list's colour, exactly as in its sidebar row.
+- **An area**: the area's icon in the area's colour; **a project**: the
+  project's progress circle. Both as in 10.1.
+
+This holds on every screen width: on a phone, where the sidebar is a drawer
+or a separate screen, the page title still has its mark.
+
 ## 11. Checking off, undoing and counts
 
 This is behaviour in the user interface, the same in every client. It is not

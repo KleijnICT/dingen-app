@@ -25,6 +25,7 @@ import { markTodaySeen, newInToday, useTodaySeen, whenSetOn } from '../todaySeen
 import { DayEvents } from './CalendarEvents.js'
 import { EmptyState } from './EmptyState.js'
 import { GroupHeading } from './GroupHeading.js'
+import { ListTitleIcon } from './ListIcon.js'
 import { MoreMenu } from './Menu.js'
 import {
   ActiveFilters,
@@ -280,7 +281,12 @@ export function ListPage({
   return (
     <section className={`list-page ${list.id}`}>
       <PageHeader
-        title={<h1>{t(list.titleKey)}</h1>}
+        title={
+          <>
+            <ListTitleIcon list={list.id} />
+            <h1>{t(list.titleKey)}</h1>
+          </>
+        }
         subtitle={
           isToday && (
             <>

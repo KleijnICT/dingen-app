@@ -4,6 +4,11 @@
 
 ### Added
 
+- The page title of every fixed list (Inbox, Today, Upcoming, Anytime,
+  Someday, Logbook, Review) has the list's icon in its colour before it, as
+  in the sidebar, like an area's icon and a project's circle
+  (spec/entities.md §10.2).
+
 - The spaces in a sync pull and snapshot now say whether the user owns
   them (`owner`), so an app knows offline which spaces go into its copy
   when the user signs out and keeps the data (spec/standalone.md §7). This

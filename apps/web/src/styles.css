@@ -606,20 +606,28 @@ button.link.danger {
 .nav-icon {
   flex: none;
 }
-.nav-item.inbox .nav-icon {
+.nav-item.inbox .nav-icon,
+.page-title-icon.inbox {
   color: var(--inbox);
 }
-.nav-item.today .nav-icon {
+.nav-item.today .nav-icon,
+.page-title-icon.today {
   color: var(--today);
 }
-.nav-item.upcoming .nav-icon {
+.nav-item.upcoming .nav-icon,
+.page-title-icon.upcoming {
   color: var(--upcoming);
 }
-.nav-item.someday .nav-icon {
+.nav-item.someday .nav-icon,
+.page-title-icon.someday {
   color: var(--someday);
 }
-.nav-item.logbook .nav-icon {
+.nav-item.logbook .nav-icon,
+.page-title-icon.logbook {
   color: var(--logbook);
+}
+.page-title-icon {
+  flex: none;
 }
 .nav-title {
   flex: 1;
@@ -2521,7 +2529,8 @@ button.link.danger {
 }
 
 /* --- review --- */
-.nav-item.review .nav-icon {
+.nav-item.review .nav-icon,
+.page-title-icon.review {
   color: var(--area-indigo);
 }
 .review-detail {
