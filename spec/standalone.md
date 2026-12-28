@@ -1,6 +1,7 @@
 # Dingen without a server (stand-alone)
 
-**Status: decided** (Martien, 28 December 2026). Part of 1.0.0 for the
+**Status: decided** (Martien, 28 December 2026), except 4.3, back-up of a
+local profile, which is open. Part of 1.0.0 for the
 native apps: Linux, Android and Apple. 1.0.0 waits for it, with an rc.5 on
 the way.
 
@@ -11,7 +12,7 @@ The words "must", "must not" and "may" are normative.
 1. [What stand-alone is](#1-what-stand-alone-is)
 2. [Starting without a server](#2-starting-without-a-server)
 3. [What works without a server](#3-what-works-without-a-server)
-4. [A back-up in a file](#4-a-back-up-in-a-file)
+4. [A back-up in a file](#4-a-back-up-in-a-file) (with 4.3, back-up of a local profile: open)
 5. [Linking to a server](#5-linking-to-a-server)
 6. [When the account already has data](#6-when-the-account-already-has-data)
 7. [Signing out with a copy](#7-signing-out-with-a-copy)
@@ -184,6 +185,21 @@ places records in spaces and tells other devices.
 - **Counts** per type, as in the server's answer: `created` (a record the
   replica did not have), `updated` (at least one field taken),
   `unchanged`; `skipped` is always 0. The tag edits are not counted.
+
+### 4.3 Back-up of a local profile
+
+**Open: Martien decides.** A stand-alone profile has no copy off the
+device: a lost phone or a removed app loses everything. Until the decision,
+this is what each app gets from its platform today:
+
+| App            | What the platform keeps                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android        | Nothing: the app has `android:allowBackup="false"`, so Android's backup to Google and device-to-device transfer leave its data out. Removing the app removes the replica. |
+| Linux          | Nothing of its own: the replica is a file under `$XDG_DATA_HOME/dingen` (usually `~/.local/share/dingen`). Only a back-up the user makes of their home folder holds it.   |
+| iOS and iPadOS | Not built yet. An app's container is in the device back-up (iCloud or a computer) unless the app excludes it. Removing the app removes the replica.                       |
+| macOS          | Not built yet. Files under `~/Library` are in Time Machine when the user has it on.                                                                                       |
+
+Until then the user's own way to keep a copy is Export (4.1).
 
 ## 5. Linking to a server
 
