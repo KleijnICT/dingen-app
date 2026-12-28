@@ -118,6 +118,11 @@ export const SpaceInfoSchema = z.object({
   id: SpaceId,
   kind: SpaceKindSchema,
   level: SpaceLevelSchema,
+  /**
+   * The user owns this space (from 1.0.0-rc.5). Absent from older servers: then a personal
+   * space, or a shared one at level `manage`, counts as owned (standalone.md §7).
+   */
+  owner: z.boolean().optional(),
 })
 export type SpaceInfo = z.infer<typeof SpaceInfoSchema>
 

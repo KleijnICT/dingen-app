@@ -601,6 +601,7 @@ PullSpace:
 | `id`       | string                                | Space id.                                                                                                                                                        |
 | `kind`     | `"personal"` or `"shared"`            |                                                                                                                                                                  |
 | `level`    | `"read"`, `"edit"` or `"manage"`      | The user's level.                                                                                                                                                |
+| `owner`    | boolean, optional                     | The user owns the space (every user owns their personal space). From 1.0.0-rc.5; absent from older servers. standalone.md §7 says what a client does without it. |
 | `seq`      | integer                               | The cursor for this space after applying this entry.                                                                                                             |
 | `changes`  | array of Change                       | Changes after the cursor, oldest first. Empty when `entities` is present.                                                                                        |
 | `entities` | array of EntityRecord, optional       | Only for a space that was absent from the request cursor, or marked `resync`: every live (not deleted) entity of the space. Replace what you had for this space. |
@@ -638,6 +639,7 @@ after this answer's range.
       "id": "01M83XJ8801W82E44THBXM8WSS",
       "kind": "personal",
       "level": "manage",
+      "owner": true,
       "seq": 1044,
       "changes": [
         {
@@ -656,6 +658,7 @@ after this answer's range.
       "id": "01M83XJ978MX1TK4GVFPBPQJGQ",
       "kind": "shared",
       "level": "edit",
+      "owner": false,
       "seq": 977,
       "changes": [],
       "entities": [
@@ -881,7 +884,9 @@ x-dingen-protocol: 4
       }
     }
   ],
-  "spaces": [{ "id": "01M83XJ8801W82E44THBXM8WSS", "kind": "personal", "level": "manage" }],
+  "spaces": [
+    { "id": "01M83XJ8801W82E44THBXM8WSS", "kind": "personal", "level": "manage", "owner": true }
+  ],
   "cursor": { "01M83XJ8801W82E44THBXM8WSS": 1042 }
 }
 ```
@@ -1111,6 +1116,7 @@ and for every child that moves with it:
   The fix row's `ts` is just after the latest timestamp the entity had:
   the same wall time and client id, counter plus one. It wins over every
   earlier value.
+
 - for every created tag: a create change in B (`clientId` `"server"`) with
   `title`, `parentId: null`, `order` copied from the original tag,
   `createdAt` and `deleted: false`.

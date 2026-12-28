@@ -872,6 +872,9 @@
                   "manage"
                 ]
               },
+              "owner": {
+                "type": "boolean"
+              },
               "seq": {
                 "type": "integer",
                 "minimum": 0,
@@ -1324,6 +1327,9 @@
                   "edit",
                   "manage"
                 ]
+              },
+              "owner": {
+                "type": "boolean"
               }
             },
             "required": [
