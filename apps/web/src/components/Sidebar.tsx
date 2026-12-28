@@ -8,10 +8,10 @@ import {
   Search,
   Settings,
 } from 'lucide-react'
-import { type ReactElement, type ReactNode, useContext, useRef, useState } from 'react'
+import { type ReactNode, useContext, useRef, useState } from 'react'
 import type { DragData, DropData } from '../dnd.js'
 import { useT } from '../i18n/index.js'
-import { countFor, LISTS, type ListId } from '../lists.js'
+import { countFor, LISTS } from '../lists.js'
 import { toggleAreaCollapsed, useCollapsedAreas } from '../prefs.js'
 import { reviewCount } from '../reviewList.js'
 import { appHref, areaPath, navigate, parseRoute, projectPath } from '../router.js'
@@ -20,16 +20,8 @@ import { useEngine, useWorkspace } from '../store/context.js'
 import type { SyncStatus } from '../store/engine.js'
 import { AppMark } from './AppMark.js'
 import { AREA_ICON_COMPONENTS, AreaGlyph, areaColorVar } from './AreaIcons.js'
-import {
-  AnytimeIcon,
-  CalendarIcon,
-  ChevronIcon,
-  InboxIcon,
-  LogbookIcon,
-  ProgressCircle,
-  SomedayIcon,
-  TodayIcon,
-} from './Icons.js'
+import { ChevronIcon, ProgressCircle } from './Icons.js'
+import { LIST_ICONS } from './ListIcon.js'
 import { Sheet, useDismiss } from './Menu.js'
 import { PaneHeader } from './Pane.js'
 import { ShellActions } from './Toolbar.js'
@@ -44,15 +36,6 @@ interface Props {
   /** Folds or unfolds the sidebar; absent in the phone's drawer, which does not fold. */
   onToggleRail?: (() => void) | undefined
   onOpenSettings: () => void
-}
-
-const ICONS: Record<ListId, (p: { className?: string }) => ReactElement> = {
-  inbox: InboxIcon,
-  today: TodayIcon,
-  upcoming: CalendarIcon,
-  anytime: AnytimeIcon,
-  someday: SomedayIcon,
-  logbook: LogbookIcon,
 }
 
 export function Sidebar({ path, status, rail = false, onToggleRail, onOpenSettings }: Props) {
@@ -177,7 +160,7 @@ function FullSidebar({ path, status, onToggleRail, onOpenSettings }: Omit<Props,
       <div className="sidebar-scroll">
         <ul className="nav">
           {LISTS.map((list) => {
-            const Icon = ICONS[list.id]
+            const Icon = LIST_ICONS[list.id]
             const count = countFor(list.id, ws)
             const item = (
               <li key={list.id}>
@@ -368,7 +351,7 @@ function SidebarRail({
             if (entry.kind !== 'list') return null
             const list = LISTS.find((l) => l.id === entry.id)
             if (!list) return null
-            const Icon = ICONS[list.id]
+            const Icon = LIST_ICONS[list.id]
             return (
               <li key={list.id}>
                 <NavLink

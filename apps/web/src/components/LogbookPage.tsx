@@ -19,6 +19,7 @@ import { areaPath, navigate, projectPath, taskPath } from '../router.js'
 import { useEngine, useWorkspace } from '../store/context.js'
 import { createInboxTask, toggleTask } from '../taskActions.js'
 import { EmptyState } from './EmptyState.js'
+import { ListTitleIcon } from './ListIcon.js'
 import { ListPage } from './ListPage.js'
 import { MemberAvatar, useMembers } from './MemberAvatar.js'
 import { FilterChips, FilterPopover, PageHeader } from './PageHeader.js'
@@ -132,7 +133,15 @@ export function LogbookPage({ list, user, focusSignal }: Props) {
   }
   return (
     <section className="list-page logbook activity">
-      <PageHeader title={<h1>{t(list.titleKey)}</h1>} actions={filterButton}>
+      <PageHeader
+        title={
+          <>
+            <ListTitleIcon list="logbook" />
+            <h1>{t(list.titleKey)}</h1>
+          </>
+        }
+        actions={filterButton}
+      >
         {filters}
       </PageHeader>
       <ActivityList
