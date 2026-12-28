@@ -28,6 +28,14 @@
 
 ### Fixed
 
+- Dismissing "New in Today" now works offline. The web app keeps the day
+  on the device, per account, so the banner stays away after a reload, and
+  sends it as soon as the server can be reached again. The server only
+  takes a later day than the one the account has, so a late retry from a
+  device that was offline never brings the banner back; its answer now
+  also gives the account's day (`todaySeenOn`). The rule is in the API spec
+  (§3.4) for every app.
+
 - A long project or area title is always shown in full. The member badges
   now sit on their own line under the title instead of beside it, with "+N"
   when more than three members can reach it. The title also grows a line

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { ulid } from '@dingen/core'
-import { and, count, eq, gt, isNull, ne } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, lt, ne, or } from 'drizzle-orm'
 import { sha256 } from '../agents/service.js'
 import type { RegistrationMode } from '../config.js'
 import type { Db } from '../db.js'
@@ -262,9 +262,26 @@ export class AuthService {
     })
   }
 
-  /** Remembers that the user saw Today's new tasks on `date`. */
-  markTodaySeen(userId: string, date: string): void {
-    this.db.update(users).set({ todaySeenOn: date }).where(eq(users.id, userId)).run()
+  /**
+   * Remembers that the user saw Today's new tasks on `date`. Only a later day than the stored
+   * one is taken: a late retry from a device that was offline never moves the day back.
+   * Returns the day the account has now.
+   */
+  markTodaySeen(userId: string, date: string): string | null {
+    return this.db.transaction((tx) => {
+      tx.update(users)
+        .set({ todaySeenOn: date })
+        .where(
+          and(eq(users.id, userId), or(isNull(users.todaySeenOn), lt(users.todaySeenOn, date))),
+        )
+        .run()
+      const row = tx
+        .select({ todaySeenOn: users.todaySeenOn })
+        .from(users)
+        .where(eq(users.id, userId))
+        .get()
+      return row?.todaySeenOn ?? null
+    })
   }
 
   /**

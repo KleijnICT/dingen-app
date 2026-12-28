@@ -74,8 +74,13 @@ export function Shell({ user, onSignedOut }: Props) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refreshTodaySeen()
     }
+    const onOnline = () => void refreshTodaySeen()
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
   }, [])
   const t = useT()
   const sidebarWidth = useSidebarWidth()

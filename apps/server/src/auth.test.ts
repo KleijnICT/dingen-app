@@ -221,8 +221,20 @@ describe("Today's new tasks seen", () => {
 
     const ok = await app.request('/api/auth/today-seen', json({ date: '2026-11-19' }, { cookie }))
     expect(ok.status).toBe(200)
+    expect(await ok.json()).toEqual({ ok: true, todaySeenOn: '2026-11-19' })
     const after = await (await app.request('/api/auth/me', { headers: { cookie } })).json()
     expect(after.user.todaySeenOn).toBe('2026-11-19')
+
+    // A late retry with an older day (a device that was offline) changes nothing.
+    const late = await app.request('/api/auth/today-seen', json({ date: '2026-11-17' }, { cookie }))
+    expect(late.status).toBe(200)
+    expect(await late.json()).toEqual({ ok: true, todaySeenOn: '2026-11-19' })
+    const same = await app.request('/api/auth/today-seen', json({ date: '2026-11-19' }, { cookie }))
+    expect(await same.json()).toEqual({ ok: true, todaySeenOn: '2026-11-19' })
+    const next = await app.request('/api/auth/today-seen', json({ date: '2026-11-20' }, { cookie }))
+    expect(await next.json()).toEqual({ ok: true, todaySeenOn: '2026-11-20' })
+    const me = await (await app.request('/api/auth/me', { headers: { cookie } })).json()
+    expect(me.user.todaySeenOn).toBe('2026-11-20')
 
     const bad = await app.request('/api/auth/today-seen', json({ date: 'morgen' }, { cookie }))
     expect(bad.status).toBe(400)

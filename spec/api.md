@@ -517,14 +517,33 @@ so every device knows.
 { "date": "2026-11-26" }
 ```
 
-`date` is a date. **Response 200** `{"ok": true}`; 400 `invalid_body` with
-`issues` otherwise. The server stores the value as given; it does not
-compare it with its own date. A token stores it for the agent's owner.
+`date` is a date. **Response 200** `{"ok": true, "todaySeenOn": "2026-11-26"}`;
+400 `invalid_body` with `issues` otherwise. The server only takes a **later**
+day than the one the account has: an older or the same day changes nothing
+and is answered 200 all the same. `todaySeenOn` in the answer is the day the
+account has after the call. The server does not compare the day with its own
+date. A token stores it for the agent's owner. (Servers before 1.0.0-rc.4
+stored any day as given and answered `{"ok": true}`.)
 
-The day comes back as `user.todaySeenOn` from `GET /api/auth/me`. The web
-app reads it at start and again when it comes back into view. Which tasks
-count as new in Today is fixed by the conformance suite `today`
+The day comes back as `user.todaySeenOn` from `GET /api/auth/me`. Which
+tasks count as new in Today is fixed by the conformance suite `today`
 (`newInToday`).
+
+**Offline.** Dismissing the banner never waits for the server:
+
+1. It counts at once. The client keeps the day on the device, per account,
+   so it lasts when the app is closed or restarted.
+2. The client sends the day as soon as the server can be reached again (at
+   start, when the connection comes back, when the app comes back into
+   view), until the server has answered 200.
+3. It does not send when the account already has that day or a later one
+   (from `/me` or an earlier answer); it then drops what it kept.
+
+The banner uses the later of the day kept on the device and
+`user.todaySeenOn`. When two devices dismiss it, the latest day wins, on the
+server as well as on each device. The client reads `user.todaySeenOn` at
+start and again when it comes back into view, to pick up a dismissal from
+another device.
 
 ### 3.5 Reminders on this device
 
