@@ -351,8 +351,8 @@ export function authRoutes(options: AuthRouteOptions) {
     if (!parsed.success) return c.json({ error: 'invalid_body', issues: parsed.error.issues }, 400)
     const user = c.get('user')
     if (!user) return c.json({ error: 'unauthorized' }, 401)
-    c.get('auth').markTodaySeen(user.id, parsed.data.date)
-    return c.json({ ok: true })
+    const todaySeenOn = c.get('auth').markTodaySeen(user.id, parsed.data.date)
+    return c.json({ ok: true, todaySeenOn })
   })
 
   // Change the password, or set the first one for an account without one.
