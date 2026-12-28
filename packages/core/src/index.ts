@@ -18,6 +18,7 @@ export interface HealthStatus {
 }
 
 export * from './actions.js'
+export * from './backup.js'
 // --- agenda ---
 export * from './calendar.js'
 export * from './dates.js'
@@ -36,6 +37,7 @@ export * from './repeat.js'
 export * from './review.js'
 export * from './search.js'
 export * from './sync.js'
+export * from './tagCleanup.js'
 export * from './tags.js'
 export * from './tagTree.js'
 export * from './today.js'

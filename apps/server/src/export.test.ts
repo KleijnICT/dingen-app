@@ -1,4 +1,12 @@
-import { type Change, createClock, newProject, newTask, SYNC_PROTOCOL, ulid } from '@dingen/core'
+import {
+  type Change,
+  createClock,
+  linkFile,
+  newProject,
+  newTask,
+  SYNC_PROTOCOL,
+  ulid,
+} from '@dingen/core'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
@@ -585,5 +593,70 @@ describe('invalid files', () => {
   it('an unknown mode is refused', async () => {
     const res = await one.importFile(alice.bearer, {}, 'wissen')
     expect(res.status).toBe(400)
+  })
+})
+
+describe('linking a stand-alone app (standalone.md §5)', () => {
+  it('maps the local space, carries tombstones, merges tags, and is safe to send twice', async () => {
+    const two = server()
+    const ada = await two.account('ada@test.nl')
+    const onServer = newTask({ title: 'Op de server' })
+    const serverTag = { ...newTag('werk'), createdAt: '2026-01-01T00:00:00.000Z' }
+    await two.push(ada.bearer, [create('task', onServer), create('tag', serverTag)])
+    const before = (await two.snapshot(ada.bearer)).entities.find((e) => e.id === onServer.id)
+    if (!before) throw new Error('no task')
+
+    // The replica of a copy (standalone.md §7): it knows the server's task and deleted it.
+    const LOCAL = ulid()
+    const local = (entity: { id: string }, extra: Record<string, unknown> = {}) => {
+      const r = fileRecord({ ...entity, ...extra })
+      return {
+        entityType: 'task' as const,
+        spaceId: LOCAL,
+        data: r.data,
+        fieldTs: r.fieldTs,
+        id: r.id,
+      }
+    }
+    const made = newTask({ title: 'Offline gemaakt' })
+    const gone = newTask({ title: 'Offline weggegooid' })
+    const localTag = { ...newTag('Werk'), createdAt: '2026-06-01T00:00:00.000Z' }
+    const records = [
+      local(made, { tagIds: [localTag.id] }),
+      local(gone, { deleted: true }),
+      {
+        entityType: 'task' as const,
+        id: onServer.id,
+        spaceId: LOCAL,
+        data: { ...before.data, deleted: true },
+        fieldTs: { ...before.fieldTs, deleted: clock.now() },
+      },
+      { ...local(localTag), entityType: 'tag' as const },
+    ]
+    const file = linkFile(records, {
+      appVersion: '1.0.0',
+      exportedAt: new Date().toISOString(),
+      spaces: [{ id: LOCAL, kind: 'personal' }],
+      linked: true,
+    })
+    const res = await two.importFile(ada.bearer, file)
+    expect(res.status).toBe(200)
+    expect((await res.json()).total).toEqual({ created: 3, updated: 1, unchanged: 0, skipped: 0 })
+
+    const snap = await two.snapshot(ada.bearer)
+    const personal = snap.spaces.find((s) => s.kind === 'personal')?.id
+    const live = Object.fromEntries(snap.entities.map((e) => [e.id, e]))
+    // The task deleted offline is gone from the account; the tombstone of a task the account
+    // never had is stored, deleted, so it shows nowhere.
+    expect(live[onServer.id]).toBeUndefined()
+    expect(live[gone.id]).toBeUndefined()
+    expect(live[made.id]?.spaceId).toBe(personal)
+    // The local tag "Werk" became the account's older tag "werk".
+    expect(live[localTag.id]).toBeUndefined()
+    expect(live[made.id]?.data.tagIds).toEqual([serverTag.id])
+
+    const again = await two.importFile(ada.bearer, file)
+    expect((await again.json()).total.created).toBe(0)
+    expect((await two.snapshot(ada.bearer)).entities).toEqual(snap.entities)
   })
 })

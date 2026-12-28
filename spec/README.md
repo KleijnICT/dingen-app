@@ -3,13 +3,14 @@
 Everything a client needs to work with a Dingen server, without reading the
 TypeScript code. Written for native clients in other languages.
 
-| File                                  | What it is                                                                                                                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [protocol.md](protocol.md)            | The sync protocol (version 4): signing in, push, pull, snapshot, and the algorithm a client follows.                      |
-| [entities.md](entities.md)            | Every entity type and field, with defaults and rules.                                                                     |
-| [api.md](api.md)                      | The REST endpoints besides sync: calendars, account and settings, agents and activity, administration, export and import. |
-| [mcp-oauth.md](mcp-oauth.md)          | Connecting an app to the MCP server by signing in (OAuth 2.1).                                                            |
-| [conformance/](conformance/README.md) | The test set: operations with their input and expected output, as JSON. A client must pass it.                            |
+| File                                  | What it is                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| [protocol.md](protocol.md)            | The sync protocol (version 4): signing in, push, pull, snapshot, and the algorithm a client follows.                         |
+| [entities.md](entities.md)            | Every entity type and field, with defaults and rules.                                                                        |
+| [api.md](api.md)                      | The REST endpoints besides sync: calendars, account and settings, agents and activity, administration, export and import.    |
+| [mcp-oauth.md](mcp-oauth.md)          | Connecting an app to the MCP server by signing in (OAuth 2.1).                                                               |
+| [standalone.md](standalone.md)        | The native apps without a server: the local profile, back-ups in a file, linking to a server later, signing out with a copy. |
+| [conformance/](conformance/README.md) | The test set: operations with their input and expected output, as JSON. A client must pass it.                               |
 
 ## Rules for a client
 
@@ -39,6 +40,9 @@ Three numbers, each with its own meaning:
   these files except a correction. The rules are in
   [CONTRIBUTING.md](../CONTRIBUTING.md#versioning) of the main repository;
   the other repositories refer to them.
+  Feature set 1.0 includes using the native apps without a server
+  ([standalone.md](standalone.md)); the server and the web app carry 1.0
+  without it, because they are the server.
 - **The sync protocol version** (now 4), which only grows until 2.0, so
   products of different minors keep syncing with each other.
 - **The version of the conformance set** (`conformance/manifest.json`,
