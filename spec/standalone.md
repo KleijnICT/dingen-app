@@ -250,8 +250,8 @@ part of the data in the account.)
 ### 5.3 The link, step by step
 
 The app keeps a **link state** on the device, next to the local replica:
-`{ server, userId, phase }`, plus `ids` for a copy that gets new ids
-(5.4). It writes it before each step and removes it at the end.
+`{ server, userId, phase }`. It writes it before each step and removes it
+at the end. (The new ids of a copy are kept apart from it, 5.4.)
 
 **A failed link leaves the local replica exactly as it was.** Nothing in
 these steps changes the local replica: new ids (5.4) exist only in the link
@@ -264,7 +264,11 @@ server took the data.
    cursor `{}`. If the account has any live entity, ask (section 6). The
    local replica is not touched.
 3. **Safety copy.** Write an export of the local replica (4.1) to the
-   device's back-up place. Keep it until the user removes it.
+   device's back-up place. Keep it until the user removes it. On Android
+   10 and later that place is `Download/Dingen`. On Android 8 and 9 it is
+   the app's own folder on shared storage, which Android removes with the
+   app; that stays so (decided 28 December 2026), and the place shown
+   (12.3) tells the user where it is.
 4. **Import.** Write `phase: "importing"`. Build the link file from the
    local replica as it is now:
    - the live records, plus the tombstones when the profile was linked
@@ -292,8 +296,8 @@ link did not finish:
 - `importing`: whether the import happened is not known. The app sends a
   new link file (step 4) and goes on. That is safe: the import is one
   transaction, and records already imported come back `unchanged`. A copy
-  with new ids uses the `ids` of the link state again, so the second file
-  names the same entities as the first.
+  with new ids uses its kept map again (5.4), so the second file names the
+  same entities as the first.
 - `switching`: the import happened. The app goes on with step 5.
 
 Until step 5 ends, the local replica is the app's data. A failure stops the
@@ -312,19 +316,45 @@ copy keeps its ids.
 - **Only in the link file.** The local replica keeps its own ids and stays
   a copy of its first account. If the link fails, a later link to that
   first account still merges, field by field, instead of doubling the data.
-- **The same new ids on a retry.** Before step 4 the app makes the new ids
-  and writes them in the link state as `ids`, a map from `<entityType>:<old
-id>` to the new id. A retry of step 4 (`importing` at start-up) builds the
-  file with the same map, so it names the same entities as the first
-  attempt. A record that is not in the map yet (made after a failed
-  attempt) gets a new id, which is added to the map. `reId` takes the new
-  ids in file order; the app passes them from the map in that order.
-- The map goes with the link state: when the link ends, successfully or
-  not, it is removed. A new link later makes new ids.
+- **One map per account, kept in the profile.** The first time the copy is
+  linked to an account, before step 4, the app makes a new id for every
+  live entity and keeps them in the local profile as a map from
+  `<entityType>:<old id>` to the new id, under that account's `<server>`
+  and `<userId>`. It is not part of the link state: an import may have
+  reached the server even when the link stopped (no answer, restart while
+  offline), so every later link to **that** account uses the same map,
+  also after the link state is gone.
+  - A record that is not in the map yet (made after an earlier attempt)
+    gets a new id, which is added to the map.
+  - `reId` takes the new ids in file order; the app passes them from the
+    map in that order.
+  - A record in the map that is deleted locally since goes in the link file
+    as its tombstone under the new id (`id` and `data.id` from the map), so
+    an entity that reached the account in an earlier attempt is deleted
+    there too.
+- **Linked to yet another account**, the copy gets a map of its own for
+  that account, with other new ids; the first map stays, because the first
+  account may hold the data of an earlier attempt.
+- **When the maps go.** The maps exist only in a copy and go with the
+  local profile: when a link succeeds (the local replica and profile are
+  replaced, step 5), or when the user removes the data from the device.
+  Linking the copy to its own first account, or to another server, uses no
+  map and leaves the maps as they are.
 
 ## 6. When the account already has data
 
-If the pull in step 2 finds live entities, the app asks (12.3):
+If the pull in step 2 finds live entities, the app asks (12.3), with one
+exception:
+
+- **The data of an earlier attempt.** An import may have reached the
+  account while the link stopped (5.3). Then the account holds this
+  device's own data. If **every** live entity of the account has an id the
+  link file will send (a local id, or a new id from the copy's map, 5.4),
+  the app does not ask: it goes on as with Merge, and the import comes
+  back with these records `unchanged`. If any entity is not one of them,
+  it asks as below.
+
+The question:
 
 - **Merge** (preselected): the local data goes into the account next to
   what is there. Nothing is thrown away.
@@ -385,6 +415,18 @@ in the same way.
   does not sync. When no profile exists yet, it makes a local profile, as
   Use without a server does, so `dingen add` works on a fresh install; the
   app opens on that profile later.
+- **Sharing text to the app on Android** (the share sheet) makes a task in
+  the Inbox of the active profile, local or linked, with the first line as
+  its title and the rest in its notes. On a fresh install with no profile
+  yet, the app keeps the text on the device and shows the first screen
+  (12.1); once the user has a profile (Use without a server, or signed in
+  and linked), the text becomes that task. If the app closes first, the
+  text is kept until then.
+- **The share extension on iOS, iPadOS and macOS**, when the app has one,
+  does the same: with a profile it adds the task to the active profile;
+  without one it saves the text in the app group and says so
+  (`capture.savedForLater`, 12.1). The app adds it as a task once a
+  profile exists.
 - **The Omarchy plugin** uses the `dingen` command, so it works stand-alone
   with no change of its own. It must not show a missing server or sign-in
   as an error when the profile is local.
@@ -430,6 +472,10 @@ Taken by Martien on 28 December 2026:
     once, Export by hand is the way to keep a copy, Android keeps
     `allowBackup="false"` and the Apple apps leave the system back-up as it
     is (4.3).
+15. A copy keeps its new ids per account until a link succeeds, so a link
+    that reached the server without an answer is not doubled by the next
+    one (5.4); an account holding only this device's data is merged
+    without asking (6).
 
 ## 11. Build order
 
@@ -471,6 +517,7 @@ preselected (section 6); signing out preselects nothing.
 | `standalone.noBackup.title` | Dingen makes no back-up outside this device                                                                            | Dingen maakt geen back-up buiten dit toestel                                                                                                |
 | `standalone.noBackup.body`  | Dingen does not back up your data outside this device by itself. To keep a copy, export it by hand in Settings > Data. | Dingen maakt zelf geen back-up van je gegevens buiten dit toestel. Wil je een kopie, exporteer dan met de hand via Instellingen > Gegevens. |
 | `standalone.noBackup.ok`    | OK                                                                                                                     | OK                                                                                                                                          |
+| `capture.savedForLater`     | Saved. Open Dingen to choose how to use it; this then goes into your Inbox.                                            | Bewaard. Open Dingen om te kiezen hoe je het gebruikt; dit komt daarna in je Inbox.                                                         |
 
 ### 12.2 Settings
 
@@ -528,28 +575,29 @@ as entered, `{file}` where the file was saved.
 
 Each app ticks every line. The section says where the rule is.
 
-| #   | What                                                                                                                                                                                                                     | Where     |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| S1  | The first screen offers Use without a server, with its hint; after the notice (S1b) it opens on an empty Inbox without asking anything.                                                                                  | 2.1, 12.1 |
-| S1b | The no-back-up notice is shown once, when the profile is made (also a copy), with OK; never again for that profile.                                                                                                      | 4.3, 12.1 |
-| S1c | The system back-up settings are as the table of 4.3 says for the platform (Android: `allowBackup="false"`; Apple: nothing excluded).                                                                                     | 4.3       |
-| S2  | The local profile: local user id, local personal space, client id; records with `fieldTs` and tombstones; no sync at all.                                                                                                | 2.2, 2.3  |
-| S3  | Every list, review, search, tags, repeats, undo and reminders work stand-alone.                                                                                                                                          | 3         |
-| S4  | "New in Today" is kept on the device.                                                                                                                                                                                    | 2.2       |
-| S5  | Hidden: calendars (Settings, Today, Upcoming), agents, the Members panel and assigning, activity. Gone: account, password, two-step, administration.                                                                     | 3         |
-| S6  | Settings show No server, Your data is only on this device, Link to a server.                                                                                                                                             | 12.2      |
-| S7  | Export writes the file of 4.1 and passes `backup` / `exportFile`.                                                                                                                                                        | 4.1       |
-| S8  | Import reads a file as in 4.2, passes `backup` / `importFile`, and shows the counts; format 1 and 2 are refused.                                                                                                         | 4.2, 12.2 |
-| S9  | A linked app imports through the server.                                                                                                                                                                                 | 4.2       |
-| S10 | Link to a server: sign in or create an account, then the steps of 5.3, with the texts of 12.3.                                                                                                                           | 5.1, 5.3  |
-| S11 | The link file passes `backup` / `linkFile`.                                                                                                                                                                              | 5.3       |
-| S12 | An account with data asks Merge (preselected), Use the account only, Cancel; each does what section 6 says.                                                                                                              | 6, 12.3   |
-| S13 | The safety copy is written before the import and its place is shown.                                                                                                                                                     | 5.3, 12.3 |
-| S14 | "New in Today" is sent after the import.                                                                                                                                                                                 | 5.3       |
-| S15 | An interrupted link: `signed-in` goes back to stand-alone, `importing` sends again, `switching` goes on.                                                                                                                 | 5.3       |
-| S16 | Every failure leaves the app stand-alone with its data, with the texts of 12.3.                                                                                                                                          | 5.3, 12.3 |
-| S17 | Signing out asks Remove, Continue with a copy, Cancel; the copy keeps owned spaces (by `owner`, kept from the last pull; without it personal or `manage`), drops the rest, keeps tombstones; it works offline.           | 7, 12.4   |
-| S18 | A copy remembers where it came from; linked again it sends tombstones.                                                                                                                                                   | 5.3, 7    |
-| S19 | A copy linked to another account on the same server gets new ids in the link file only (passes `backup` / `reId`); the map is in the link state and reused on a retry; a failed link leaves the local replica as it was. | 5.3, 5.4  |
-| S20 | Linux: `dingen add` and the other commands work on a local profile, and make one on a fresh install.                                                                                                                     | 8         |
-| S21 | Linux: the Omarchy plugin works stand-alone and shows no server error.                                                                                                                                                   | 8         |
+| #    | What                                                                                                                                                                                                                                                                                                       | Where     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| S1   | The first screen offers Use without a server, with its hint; after the notice (S1b) it opens on an empty Inbox without asking anything.                                                                                                                                                                    | 2.1, 12.1 |
+| S1b  | The no-back-up notice is shown once, when the profile is made (also a copy), with OK; never again for that profile.                                                                                                                                                                                        | 4.3, 12.1 |
+| S1c  | The system back-up settings are as the table of 4.3 says for the platform (Android: `allowBackup="false"`; Apple: nothing excluded).                                                                                                                                                                       | 4.3       |
+| S2   | The local profile: local user id, local personal space, client id; records with `fieldTs` and tombstones; no sync at all.                                                                                                                                                                                  | 2.2, 2.3  |
+| S3   | Every list, review, search, tags, repeats, undo and reminders work stand-alone.                                                                                                                                                                                                                            | 3         |
+| S4   | "New in Today" is kept on the device.                                                                                                                                                                                                                                                                      | 2.2       |
+| S5   | Hidden: calendars (Settings, Today, Upcoming), agents, the Members panel and assigning, activity. Gone: account, password, two-step, administration.                                                                                                                                                       | 3         |
+| S6   | Settings show No server, Your data is only on this device, Link to a server.                                                                                                                                                                                                                               | 12.2      |
+| S7   | Export writes the file of 4.1 and passes `backup` / `exportFile`.                                                                                                                                                                                                                                          | 4.1       |
+| S8   | Import reads a file as in 4.2, passes `backup` / `importFile`, and shows the counts; format 1 and 2 are refused.                                                                                                                                                                                           | 4.2, 12.2 |
+| S9   | A linked app imports through the server.                                                                                                                                                                                                                                                                   | 4.2       |
+| S10  | Link to a server: sign in or create an account, then the steps of 5.3, with the texts of 12.3.                                                                                                                                                                                                             | 5.1, 5.3  |
+| S11  | The link file passes `backup` / `linkFile`.                                                                                                                                                                                                                                                                | 5.3       |
+| S12  | An account with data asks Merge (preselected), Use the account only, Cancel; each does what section 6 says. An account whose live entities all have ids from this device (an earlier attempt) is merged without asking.                                                                                    | 6, 12.3   |
+| S13  | The safety copy is written before the import and its place is shown.                                                                                                                                                                                                                                       | 5.3, 12.3 |
+| S14  | "New in Today" is sent after the import.                                                                                                                                                                                                                                                                   | 5.3       |
+| S15  | An interrupted link: `signed-in` goes back to stand-alone, `importing` sends again, `switching` goes on.                                                                                                                                                                                                   | 5.3       |
+| S16  | Every failure leaves the app stand-alone with its data, with the texts of 12.3.                                                                                                                                                                                                                            | 5.3, 12.3 |
+| S17  | Signing out asks Remove, Continue with a copy, Cancel; the copy keeps owned spaces (by `owner`, kept from the last pull; without it personal or `manage`), drops the rest, keeps tombstones; it works offline.                                                                                             | 7, 12.4   |
+| S18  | A copy remembers where it came from; linked again it sends tombstones.                                                                                                                                                                                                                                     | 5.3, 7    |
+| S19  | A copy linked to another account on the same server gets new ids in the link file only (passes `backup` / `reId`); the map per account is kept in the profile and reused by every later link to it; deleted records go as tombstones under their new id; a failed link leaves the local replica as it was. | 5.3, 5.4  |
+| S19b | Android, Apple: text shared to the app becomes an Inbox task; on a fresh install it is kept until a profile exists (Apple's extension says `capture.savedForLater`).                                                                                                                                       | 8, 12.1   |
+| S20  | Linux: `dingen add` and the other commands work on a local profile, and make one on a fresh install.                                                                                                                                                                                                       | 8         |
+| S21  | Linux: the Omarchy plugin works stand-alone and shows no server error.                                                                                                                                                                                                                                     | 8         |

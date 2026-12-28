@@ -4,6 +4,7 @@ import {
   linkFile,
   newProject,
   newTask,
+  reId,
   SYNC_PROTOCOL,
   ulid,
 } from '@dingen/core'
@@ -665,5 +666,58 @@ describe('linking a stand-alone app (standalone.md §5)', () => {
     const again = await two.importFile(ada.bearer, file)
     expect((await again.json()).total.created).toBe(0)
     expect((await two.snapshot(ada.bearer)).entities).toEqual(snap.entities)
+  })
+  it('a copy retried with the same new ids creates nothing twice (standalone.md §5.4)', async () => {
+    const two = server()
+    const other = await two.account('other@test.nl')
+    const LOCAL = ulid()
+    const asLocal = (type: 'project' | 'task', entity: { id: string }) => {
+      const r = fileRecord(entity)
+      return { entityType: type, spaceId: LOCAL, id: r.id, data: r.data, fieldTs: r.fieldTs }
+    }
+    const project = newProject({ title: 'Verbouwing' })
+    const task = newTask({ title: 'Tegels kiezen', projectId: project.id })
+    const later = newTask({ title: 'Na de mislukte poging' })
+    const options = {
+      appVersion: '1.0.0',
+      exportedAt: new Date().toISOString(),
+      spaces: [{ id: LOCAL, kind: 'personal' as const }],
+      linked: false,
+    }
+    // The first attempt: the server commits, the answer is lost. The map stays in the profile.
+    const map = new Map([
+      [`project:${project.id}`, ulid()],
+      [`task:${task.id}`, ulid()],
+    ])
+    // The replica's records, stamped once: the retry sends the same stamps.
+    const localProject = asLocal('project', project)
+    const localTask = asLocal('task', task)
+    const first = [localProject, localTask]
+    const idsFor = (records: typeof first) =>
+      [...records]
+        .sort((a, b) => (a.entityType + a.id < b.entityType + b.id ? -1 : 1))
+        .map((r) => map.get(`${r.entityType}:${r.id}`) as string)
+    expect(
+      (await two.importFile(other.bearer, linkFile(reId(first, idsFor(first)), options))).status,
+    ).toBe(200)
+
+    // Later: a new task, and the old one deleted locally. The retry uses the same map; the new
+    // task gets a new id, added to the map; the deleted one goes as a tombstone under its new id.
+    map.set(`task:${later.id}`, ulid())
+    const live = [localProject, asLocal('task', later)]
+    const gone = localTask
+    const newId = map.get(`task:${task.id}`) as string
+    const tombstone = {
+      ...gone,
+      id: newId,
+      data: { ...gone.data, id: newId, deleted: true },
+      fieldTs: { ...gone.fieldTs, deleted: clock.now() },
+    }
+    const retry = linkFile([...reId(live, idsFor(live)), tombstone], { ...options, linked: true })
+    const res = await two.importFile(other.bearer, retry)
+    expect((await res.json()).total).toEqual({ created: 1, updated: 1, unchanged: 1, skipped: 0 })
+
+    const titles = (await two.snapshot(other.bearer)).entities.map((e) => e.data.title).sort()
+    expect(titles).toEqual(['Na de mislukte poging', 'Verbouwing'])
   })
 })
