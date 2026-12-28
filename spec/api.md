@@ -1310,6 +1310,9 @@ filename="dingen-export-<YYYY-MM-DD>.json"`:
 | `spaces`     | `{id, kind}` of the spaces in the file, the personal space first.                                                                                                                                                     |
 | `entities`   | Per entity type (in this order), the records sorted by id. A record is `{id, spaceId, data, fieldTs}`: `data` is the entity (entities.md), `fieldTs` the timestamp of every field in it except `id` (protocol.md §4). |
 
+A native app writes the same file without a server
+([standalone.md](standalone.md) §4, a design not decided yet).
+
 ### 5.10 Import
 
 #### `POST /api/import?mode=merge|reject`

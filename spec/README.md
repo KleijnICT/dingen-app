@@ -9,6 +9,7 @@ TypeScript code. Written for native clients in other languages.
 | [entities.md](entities.md)            | Every entity type and field, with defaults and rules.                                                                     |
 | [api.md](api.md)                      | The REST endpoints besides sync: calendars, account and settings, agents and activity, administration, export and import. |
 | [mcp-oauth.md](mcp-oauth.md)          | Connecting an app to the MCP server by signing in (OAuth 2.1).                                                            |
+| [standalone.md](standalone.md)        | Design, not decided yet: the native apps without a server, local back-ups in a file, and linking to a server later.       |
 | [conformance/](conformance/README.md) | The test set: operations with their input and expected output, as JSON. A client must pass it.                            |
 
 ## Rules for a client
