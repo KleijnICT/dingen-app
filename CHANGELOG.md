@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+## 1.0.0-rc.4
+
+The fourth release candidate for 1.0.0, on 28 December 2026. There was
+no rc.3 of the server.
+
+- A project planned for a later date now holds back its tasks until that
+  date, as in Things.
+- Dismissing "New in Today" works offline.
+- A new task opens with Notes, When and List ready.
+- Group headings show the project's circle or the area's icon.
+- Long project and area titles are shown in full.
+- New MCP tools to rename and delete headings and tags.
+
+It is a pre-release like rc.2: it gets the image tags `1.0.0-rc.4` and
+`:rc`; `:latest` stays on the last final release.
+
+**Upgrading**
+
+- No database migration. The sync protocol stays 4.
+- One additive change to the REST API: `POST /api/auth/today-seen` now
+  answers with the account's day (`todaySeenOn`) next to `ok`. It only
+  takes a later day than the one the account has.
+- Older apps (Android rc.2, Linux rc.3) keep working with this server.
+  - They sync as before and ignore the new field.
+  - Until they are updated, they still show the tasks of a project planned
+    for a later date in Anytime.
+  - They don't keep a "New in Today" dismissal they made offline.
+- MCP: four new tools (`update_heading`, `delete_heading`, `update_tag`,
+  `delete_tag`). `list_tasks` with list `anytime` follows the new rule for
+  planned projects.
+- The conformance set is version 8 (rc.2 had 7): four new cases in
+  `views.json` for a project planned for a date. The feature set stays 1.0.
+- Reload the web app to get the new version.
+
 ### Added
 
 - MCP tools to rename and delete headings and tags: `update_heading`,
