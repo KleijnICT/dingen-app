@@ -3814,11 +3814,18 @@ button.crumb-link:hover {
   display: flex;
   flex: none;
 }
-/* The review list: as wide as the sidebar, and it follows when that is resized. */
+/* The review list: as wide as the sidebar, and it follows when that is resized. It has the
+   task panel's colour, so the rail, the queue and the item are three parts without a line
+   (spec/entities.md §10.3). */
 .side-slot > .review-queue {
   width: var(--sidebar-width, var(--sidebar-default));
-  background: var(--sidebar);
+  background: var(--surface);
   animation: side-in var(--dur) var(--ease);
+}
+/* On that band the opened item has the colour of a selected task row (spec §10.3). */
+.side-slot > .review-queue .nav-item.active {
+  background: var(--selected);
+  box-shadow: none;
 }
 @keyframes side-in {
   from {
