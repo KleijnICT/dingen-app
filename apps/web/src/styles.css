@@ -510,12 +510,12 @@ button.link.danger {
   background: var(--sidebar);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line);
   overflow: hidden;
   position: relative;
 }
 /* Drag handles on the sidebar's right edge and the side panel's left edge: a wide, invisible
-   grip around the hairline that lights up on hover, while dragging and with keyboard focus. */
+   grip on the edge between the panes (which have no line at rest, spec/entities.md §10.3) that
+   shows a line on hover, while dragging and with keyboard focus. */
 .resize-handle {
   position: absolute;
   top: 0;
@@ -570,11 +570,11 @@ button.link.danger {
   user-select: none;
   -webkit-user-select: none;
 }
-/* Each handle is centred on the hairline it moves: the sidebar's right border... */
+/* Each handle is centred on the edge it moves: the sidebar's right edge... */
 .sidebar-resize {
   left: calc(var(--sidebar-width) - 0.5px);
 }
-/* ...and the panel's left border. */
+/* ...and the panel's left edge. */
 .panel-resize {
   left: 0.5px;
 }
@@ -882,7 +882,6 @@ button.link.danger {
     var(--panel-width, var(--panel-default)),
     max(320px, calc(100vw - var(--sidebar-room) - 360px))
   );
-  border-left: 1px solid var(--line);
 }
 .task-panel-host.overlay {
   position: absolute;
@@ -905,7 +904,6 @@ button.link.danger {
   position: relative;
   width: min(var(--panel-default), 100%);
   height: 100%;
-  border-left: 1px solid var(--line);
   box-shadow: var(--shadow-2);
   pointer-events: auto;
 }
@@ -1613,7 +1611,6 @@ button.link.danger {
 .toolbar {
   flex: none;
   height: 40px;
-  border-top: 1px solid var(--line);
   background: var(--bg);
 }
 .toolbar:empty {
@@ -2056,7 +2053,6 @@ button.link.danger {
   justify-content: center;
   gap: var(--space-0);
   padding: var(--row-x) var(--space-3) var(--space-3);
-  border-bottom: 1px solid var(--line);
 }
 .settings-tab {
   display: flex;
@@ -3584,6 +3580,9 @@ textarea.title-input {
   height: var(--pane-head);
   min-width: 0;
   padding: 0 var(--space-2) 0 var(--pane-pad-x);
+}
+/* Search is a passing overlay: its field keeps a line over the results (spec/entities.md §10.3). */
+.pane-head.search-field {
   border-bottom: 1px solid var(--line);
 }
 .pane-title {
@@ -3819,7 +3818,6 @@ button.crumb-link:hover {
 .side-slot > .review-queue {
   width: var(--sidebar-width, var(--sidebar-default));
   background: var(--sidebar);
-  border-right: 1px solid var(--line);
   animation: side-in var(--dur) var(--ease);
 }
 @keyframes side-in {

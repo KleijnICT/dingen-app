@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- Fewer lines on screen: no line under the bar at the top of a page, in
+  the head and foot of the sidebar, at the top of the task panel or under
+  the title and tabs of Settings, and none between the sidebar, the list
+  and the task panel. Their colours tell them apart; the grip to resize
+  shows a line only on hover, while dragging or with keyboard focus
+  (spec/entities.md §10.3).
+
 ### Added
 
 - The page title of every fixed list (Inbox, Today, Upcoming, Anytime,

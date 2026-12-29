@@ -548,6 +548,45 @@ little larger:
 This holds on every screen width: on a phone, where the sidebar is a drawer
 or a separate screen, the page title still has its mark.
 
+### 10.3 Lines between parts of the screen
+
+Decided by Martien on 29 December 2026. The parts of the screen are told
+apart by space and by the difference in colour between them, not by lines.
+This holds on every screen width, in light and dark.
+
+**No line at rest** in these places:
+
+- under the bar at the top of a page (the title, toolbar or breadcrumb row),
+  and above a toolbar at the bottom of a page;
+- under the head and above the foot of the sidebar;
+- at the top of the task panel, under its head;
+- in Settings: under the title and under the tabs;
+- between the sidebar, the list and the task panel. Each keeps its own
+  background colour (the sidebar darker than the list, the task panel
+  lighter), and that difference is the only border.
+
+**Resizing.** Where a client lets the user drag the edge between two parts
+to change their width, the grip stays where it was and as wide, but it
+shows nothing at rest. A line appears on that edge only while the pointer
+is over the grip, while dragging, or while the grip has keyboard focus; it
+can still be reached and moved with the keyboard.
+
+**A line is allowed** only:
+
+- in something that opens over the page for a moment: a menu, a popover, a
+  dialog, the search, a sheet, a task panel that lies over the list; its
+  edge may also have a shadow;
+- under a bar that stays in place while content scrolls beneath it, and
+  only while content is actually under it, when the client would otherwise
+  be hard to read. A client with an opaque bar and content that stops at
+  its edge needs no line there.
+
+**Not changed by this rule**: the lines under day headings, project or
+heading titles and "This Evening" in a list; the separator between the
+lists and the areas in the sidebar; lines between sections inside the task
+panel or a settings page; and the colours of selection and of the edges of
+fields, chips and cards.
+
 ## 11. Checking off, undoing and counts
 
 This is behaviour in the user interface, the same in every client. It is not
