@@ -5,7 +5,7 @@ previous one is done, with an exception now and then.
 
 ## Now: the release candidate
 
-Phases 1 and 2 are done, and 1.0.0-rc.4 is the release candidate for 1.0.0:
+Phases 1 and 2 are done, and 1.0.0-rc.5 is the release candidate for 1.0.0:
 the server, the web app and the Linux and Android apps. What it promises:
 
 - The sync protocol (4) stays compatible until 2.0: it only grows, with new
