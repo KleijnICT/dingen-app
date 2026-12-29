@@ -1,6 +1,6 @@
 # Contributing
 
-Dingen is a release candidate (1.0.0-rc.4). The most useful contribution right now is a
+Dingen is a release candidate (1.0.0-rc.5). The most useful contribution right now is a
 clear issue: what you did, what you expected, what happened, and the version
 (the image tag you run, or `version` from `/api/health`).
 

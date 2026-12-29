@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+## 1.0.0-rc.5
+
+The fifth release candidate for 1.0.0, on 29 December 2026. 1.0.0 waits
+for the native apps to be usable without a server.
+
+- The native apps can be used without a server. The design is decided and
+  in the spec, with a conformance suite and a reference in the core; the
+  Linux, Android and Apple apps build it for 1.0.0.
+- The page title of every fixed list shows the list's icon, as in the
+  sidebar.
+- Fewer lines on screen: the parts are told apart by space and colour.
+- The review queue has a colour of its own next to the folded sidebar.
+
+It is a pre-release like rc.4: it gets the image tags `1.0.0-rc.5` and
+`:rc`; `:latest` stays on the last final release.
+
+**Upgrading**
+
+- No database migration. The sync protocol stays 4.
+- One additive change to sync: the spaces in a pull and a snapshot have
+  an optional `owner` field. Apps that don't know it ignore it.
+- Older apps (Android rc.4, Linux rc.4) keep working with this server.
+  They sync as before; the stand-alone mode, the title icons and the new
+  look come with their own updates.
+- The conformance set is version 9 (rc.4 had 8): a new suite
+  `backup.json`. Feature set 1.0 now includes stand-alone for the native
+  apps; the server and the web app carry 1.0 without it.
+- `@dingen/core` exports `exportFile`, `linkFile`, `importFile`, `reId`
+  and `planTagCleanup`. The server's tag merge is unchanged.
+- Reload the web app to get the new version.
+
 ### Changed
 
 - Fewer lines on screen: no line under the bar at the top of a page, in
