@@ -564,6 +564,11 @@ This holds on every screen width, in light and dark.
 - between the sidebar, the list and the task panel. Each keeps its own
   background colour (the sidebar darker than the list, the task panel
   lighter), and that difference is the only border.
+- In the review on a wide screen, between the folded sidebar (the rail),
+  the review queue and the item: the rail keeps the sidebar's colour, the
+  queue has the task panel's colour, and the item the list's colour, so
+  they read as three parts. The opened item in the queue has the colour of
+  a selected task row.
 
 **Resizing.** Where a client lets the user drag the edge between two parts
 to change their width, the grip stays where it was and as wide, but it

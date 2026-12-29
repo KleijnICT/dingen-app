@@ -10,6 +10,9 @@
   and the task panel. Their colours tell them apart; the grip to resize
   shows a line only on hover, while dragging or with keyboard focus
   (spec/entities.md §10.3).
+- In the review on a wide screen the queue has the task panel's colour,
+  between the sidebar's rail and the item, and the opened item in it the
+  colour of a selected task row (spec/entities.md §10.3).
 
 ### Added
 
